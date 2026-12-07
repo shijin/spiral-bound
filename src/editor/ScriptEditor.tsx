@@ -6,6 +6,7 @@ import { screenplaySchemaExtensions } from "./schema/nodes";
 import { toEditorDoc } from "./convert/convert";
 import { ScreenplayKeys } from "./keys/ScreenplayKeys";
 import { ElementToolbar } from "./ElementToolbar";
+import { UniqueIds } from "./ids/UniqueIds";
 import "./editor.css";
 
 type Props = {
@@ -20,7 +21,7 @@ export function ScriptEditor({ initialElements }: Props) {
   const [content] = useState(() => toEditorDoc(initialElements));
 
   const editor = useEditor({
-    extensions: [...screenplaySchemaExtensions, ScreenplayKeys, UndoRedo],
+    extensions: [...screenplaySchemaExtensions, ScreenplayKeys, UniqueIds, UndoRedo],
     content,
     editorProps: {
       attributes: {
