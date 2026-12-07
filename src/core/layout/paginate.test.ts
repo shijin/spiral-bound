@@ -115,6 +115,21 @@ describe("keeping things together", () => {
     }
   });
 
+  it("counts only dialogue, not a parenthetical, towards the two lines", () => {
+    // Lines 0-2, then actions up to line 48. That leaves room for the cue,
+    // a parenthetical and one dialogue line before (MORE): not enough.
+    const script = [
+      el("action", linesOf(3, 60)),
+      ...Array.from({ length: 23 }, (_, i) => el("action", `Line ${i}.`)),
+      el("character", "RAVI"),
+      el("parenthetical", "(quietly)"),
+      el("dialogue", linesOf(4, 35)),
+    ];
+    const pages = paginate(script, letter);
+    expect(pages[0]?.lines.some((l) => l.kind === "more")).toBe(false);
+    expect(pages[1]?.lines.map((l) => l.kind).slice(0, 2)).toEqual(["character", "parenthetical"]);
+  });
+
   it("can leave out (MORE) and (CONT'D) when they are switched off", () => {
     const script = [
       ...Array.from({ length: 20 }, (_, i) => el("action", `Line ${i}.`)),

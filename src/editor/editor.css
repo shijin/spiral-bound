@@ -1,10 +1,11 @@
 /*
-  Screenplay page layout, measured from the left edge of a US Letter page:
-  action and scene headings at 1.5in, dialogue at 2.5in, parentheticals at
-  3.1in, character cues at 3.7in, right margin at 1in.
-  The page itself starts at 1.5in, so indents below are relative to that.
-  These numbers will move into the shared layout engine in P1.5, so the
-  screen and the PDF can never disagree.
+  Screenplay page layout. The numbers match src/core/layout/pageSpec.ts
+  (indents and widths in characters, 10 to the inch), so the screen wraps
+  where the PDF will. If you change one, change the other.
+
+  Measured from the left margin, which sits 1.5in from the paper's edge:
+  action and headings at 0, dialogue at 1in (35 wide), parentheticals at
+  1.6in (23 wide), character cues at 2.2in (38 wide).
 */
 
 .sp-desk {
@@ -14,6 +15,7 @@
 }
 
 .sp-page {
+  --sp-paper-width: 8.5in;
   box-sizing: content-box;
   width: 6in;
   min-height: 9in;
@@ -29,10 +31,11 @@
 }
 
 .sp-el {
+  --sp-indent: 0in;
   margin: 0;
+  margin-top: 12pt; /* one blank line before most elements */
+  margin-left: var(--sp-indent);
   white-space: pre-wrap;
-  /* Blank line before most elements, as in a printed script. */
-  margin-top: 12pt;
 }
 
 .sp-el:first-child {
@@ -47,25 +50,78 @@
 }
 
 .sp-sceneHeading {
-  margin-top: 24pt;
+  margin-top: 24pt; /* two blank lines */
 }
 
 .sp-character {
-  margin-left: 2.2in;
+  --sp-indent: 2.2in;
+  max-width: 3.8in;
 }
 
 .sp-parenthetical {
+  --sp-indent: 1.6in;
   margin-top: 0;
-  margin-left: 1.6in;
-  max-width: 2in;
+  max-width: 2.3in;
 }
 
 .sp-dialogue {
+  --sp-indent: 1in;
   margin-top: 0;
-  margin-left: 1in;
   max-width: 3.5in;
 }
 
 .sp-transition {
   text-align: right;
+}
+
+/* ---- Page breaks, drawn by the PageBreaks extension ---- */
+
+.sp-break {
+  display: block;
+  /* Stretch from paper edge to paper edge, whatever the element's indent. */
+  margin-left: calc(-1.5in - var(--sp-indent, 0in));
+  width: var(--sp-paper-width);
+  text-transform: none;
+  text-align: left;
+  user-select: none;
+  cursor: default;
+}
+
+.sp-break > * {
+  display: block;
+}
+
+/* Nothing is printed above the first line of a page. */
+.sp-break-block + .sp-el {
+  margin-top: 0;
+}
+
+.sp-break-more,
+.sp-break-cue {
+  padding-left: calc(1.5in + 2.2in);
+  height: 12pt;
+}
+
+.sp-break-cue {
+  text-transform: uppercase;
+}
+
+.sp-break-bottom {
+  height: 1in;
+}
+
+.sp-break-gap {
+  height: 0.3in;
+  background: var(--color-bg-sunken);
+  box-shadow:
+    inset 0 4px 4px -4px rgb(0 0 0 / 0.25),
+    inset 0 -4px 4px -4px rgb(0 0 0 / 0.25);
+}
+
+.sp-break-top {
+  height: 1in;
+  box-sizing: border-box;
+  padding: calc(0.5in - 12pt) 1in 0 0;
+  text-align: right;
+  color: var(--color-text-secondary);
 }

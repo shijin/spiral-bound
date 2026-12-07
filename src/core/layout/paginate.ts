@@ -95,7 +95,7 @@ export function paginate(
     y = 0;
   };
   const space = (el: LaidOutElement) => (y === 0 ? 0 : el.layout.spaceBefore);
-  
+
   const put = (row: Row, textOverride?: string) => {
     const { el } = row;
     const line: PageLine = {
@@ -177,7 +177,9 @@ export function paginate(
       for (let cand = Math.min(fit, rows.length - MIN_LINES_EACH_SIDE); cand > cueLines; cand--) {
         const before = rows[cand - 1] as Row;
         const after = rows[cand] as Row;
-        const spokenBefore = cand - cueLines;
+        // Count dialogue lines only; a parenthetical is not spoken.
+        let spokenBefore = 0;
+        for (let r = cueLines; r < cand; r++) if (rows[r]?.el.type === "dialogue") spokenBefore++;
         if (before.el.type !== "dialogue") continue; // never end on a parenthetical
         if (spokenBefore < MIN_LINES_EACH_SIDE) continue;
         if (after.el === before.el || after.el.type === "parenthetical" || after.el.type === "dialogue") {

@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { UndoRedo } from "@tiptap/extensions";
-import type { PageSpecId } from "../core/layout/pageSpec";
+import { PAGE_LAYOUTS, type PageSpecId } from "../core/layout/pageSpec";
 import type { ScreenplayElement } from "../core/model/screenplay";
+import { breakMarkers } from "./layout/breakMarkers";
+import { PageBreaks, pageBreaksKey } from "./layout/PageBreaks";
 import { useLayout } from "./layout/useLayout";
 import { screenplaySchemaExtensions } from "./schema/nodes";
 import { toEditorDoc } from "./convert/convert";
@@ -28,7 +30,7 @@ export function ScriptEditor({ initialElements, pageSpec = "us-letter" }: Props)
   const [content] = useState(() => toEditorDoc(initialElements));
 
   const editor = useEditor({
-    extensions: [...screenplaySchemaExtensions, ScreenplayKeys, SmartInput, Autocomplete, UniqueIds, UndoRedo],
+    extensions: [...screenplaySchemaExtensions, ScreenplayKeys, SmartInput, Autocomplete, UniqueIds, PageBreaks, UndoRedo],
     content,
     editorProps: {
       transformPastedHTML: splitLineBreaks,
@@ -41,6 +43,14 @@ export function ScriptEditor({ initialElements, pageSpec = "us-letter" }: Props)
   });
 
   const layout = useLayout(editor, { spec: pageSpec, showMoreContinued: true, sceneNumbers: false });
+
+  // Draw the latest page breaks. Not an undo step, since nothing in the
+  // script changed.
+  useEffect(() => {
+    if (!editor || !layout) return;
+    const markers = breakMarkers(layout.pages, PAGE_LAYOUTS[pageSpec].linesPerPage);
+    editor.view.dispatch(editor.state.tr.setMeta(pageBreaksKey, markers).setMeta("addToHistory", false));
+  }, [editor, layout, pageSpec]);
   // The id of the element the cursor is in, to say which page it is on.
   const cursorId = useEditorState({
     editor,
