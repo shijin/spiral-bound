@@ -1,5 +1,5 @@
-import { PRODUCT_NAME } from "./config/product";
+import { TokenPreview } from "./ui/TokenPreview";
 
 export default function App() {
-  return <h1>{PRODUCT_NAME}</h1>;
+  return <TokenPreview />;
 }
