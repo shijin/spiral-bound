@@ -12,7 +12,15 @@ import {
   saveWorkingCopy,
   touchRecentProject,
 } from "../../platform/storage/workingCopy";
-import { addCheckpoint, dueForAutoCheckpoint } from "../../core/revisions/revisions";
+import {
+  addCheckpoint,
+  dueForAutoCheckpoint,
+  listRevisions,
+  renameRevision,
+  restoreRevision,
+  type Revision,
+} from "../../core/revisions/revisions";
+import type { Screenplay } from "../../core/model/screenplay";
 import { Autosaver } from "./autosaver";
 import {
   THIS_APP,
@@ -67,6 +75,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
   const [file, setFile] = useState<FileState>({ name: null, savedAt: null, changed: false, busy: false });
   const [notice, setNotice] = useState<string | null>(null);
   const [titlePage, setTitlePageState] = useState<TitlePage>({ authors: [] });
+  const [revisions, setRevisions] = useState<Revision[]>([]);
 
   // The latest pieces, read only when a save actually happens.
   const base = useRef<ProjectContents | null>(null);
@@ -100,6 +109,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
       revisionIndex: withRevisions.revisionIndex,
       revisionSnapshots: withRevisions.revisionSnapshots,
     };
+    setRevisions(listRevisions(base.current));
   }, []);
 
   /** Shows a project in the editor and title page. */
@@ -108,6 +118,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
     readElements.current = null;
     titleRef.current = contents.screenplay.titlePage;
     setTitlePageState(contents.screenplay.titlePage);
+    setRevisions(listRevisions(contents));
     setState((s) => ({
       status: "ready",
       contents,
@@ -245,6 +256,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
         const result = await saveContentsToFile(db, writeToTarget, contents, chosen, createdBy.current, now);
         if (!result.ok) return setNotice(fileErrorMessage(result.error));
         base.current = result.value;
+        setRevisions(listRevisions(result.value));
         target.current = chosen;
         setNotice(null);
         setFile({ name: chosen.name, savedAt: now, changed: false, busy: true });
@@ -281,6 +293,48 @@ export function useProject({ makeNew, reopenLast }: Options) {
 
   const dismissNotice = useCallback(() => setNotice(null), []);
 
+  /** Keeps the script as it is now as a draft with a name. */
+  const saveNamedDraft = useCallback(
+    async (name: string) => {
+      const contents = current();
+      if (!contents) return;
+      keepRevisions(await addCheckpoint(contents, { kind: "named", name, now: new Date().toISOString() }));
+      markChanged();
+    },
+    [current, keepRevisions, markChanged],
+  );
+
+  const renameDraft = useCallback(
+    (revisionId: string, name: string) => {
+      if (!base.current) return;
+      keepRevisions(renameRevision(base.current, revisionId, name));
+      markChanged();
+    },
+    [keepRevisions, markChanged],
+  );
+
+  /** The script as it was in a draft, for a read-only look. */
+  const draftScreenplay = useCallback(
+    (revisionId: string): Screenplay | null => base.current?.revisionSnapshots.get(revisionId) ?? null,
+    [],
+  );
+
+  /** Brings back a draft. The script as it was just before is kept as a draft too. */
+  const restoreDraft = useCallback(
+    (revisionId: string) =>
+      runExclusive(async () => {
+        await saver.current?.flush();
+        const contents = current();
+        if (!contents) return;
+        const restored = await restoreRevision(contents, revisionId, new Date().toISOString());
+        if (!restored.ok) return setNotice("That draft could not be found.");
+        show(restored.value, null);
+        markChanged();
+        setNotice("The draft is back. The script as it was a moment ago is kept in Drafts, marked \"Before restoring\".");
+      }),
+    [current, markChanged, runExclusive, show],
+  );
+
   return {
     state,
     save,
@@ -293,6 +347,11 @@ export function useProject({ makeNew, reopenLast }: Options) {
     dismissNotice,
     saveToFile,
     openFile,
+    revisions,
+    saveNamedDraft,
+    renameDraft,
+    draftScreenplay,
+    restoreDraft,
     /** The project as it is right now, including unsaved typing. */
     snapshot: current,
   };

@@ -9,13 +9,14 @@ import { usePdfExport } from "./features/export/usePdfExport";
 import { RestoredBanner, SaveStatus } from "./features/project/SaveStatus";
 import { useProject } from "./features/project/useProject";
 import { TitlePageEditor } from "./features/titlePage/TitlePageEditor";
+import { DraftsPanel } from "./features/drafts/DraftsPanel";
 import { TokenPreview } from "./ui/TokenPreview";
 
 // Temporary. Add ?long to the address to open the feature-length speed test
 // script with the speed readout. The real app screens replace this later.
 const isSpeedTest = new URLSearchParams(window.location.search).has("long");
 
-type View = "script" | "title";
+type View = "script" | "title" | "drafts";
 
 const tabClass = (active: boolean) =>
   "rounded-md px-3 py-1.5 text-label " +
@@ -51,6 +52,9 @@ export default function App() {
           <button type="button" className={tabClass(view === "title")} onClick={() => setView("title")}>
             Title page
           </button>
+          <button type="button" className={tabClass(view === "drafts")} onClick={() => setView("drafts")}>
+            Drafts
+          </button>
         </nav>
         <FileMenu file={project.file} onCommand={onFileCommand} />
         <ExportPdfButton busy={pdf.busy} onExport={() => void pdf.exportPdf()} />
@@ -76,6 +80,18 @@ export default function App() {
         />
       </div>
       {view === "title" ? <TitlePageEditor value={project.titlePage} onChange={project.setTitlePage} /> : null}
+      {view === "drafts" ? (
+        <DraftsPanel
+          revisions={project.revisions}
+          busy={project.file.busy}
+          onSaveNamed={(name) => void project.saveNamedDraft(name)}
+          onRename={project.renameDraft}
+          onRestore={(id) => {
+            void project.restoreDraft(id).then(() => setView("script"));
+          }}
+          screenplayOf={project.draftScreenplay}
+        />
+      ) : null}
 
       {isSpeedTest ? <KeystrokeMeter elementCount={contents.screenplay.elements.length} /> : null}
       {isSpeedTest ? null : <TokenPreview />}
