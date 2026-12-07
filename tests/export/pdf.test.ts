@@ -1,0 +1,104 @@
+import { readFileSync } from "node:fs";
+import * as fontkit from "fontkit";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { beforeAll, describe, expect, it } from "vitest";
+import type { ShapingFont } from "../../src/core/layout/fontMeasure";
+import { PAGE_LAYOUTS } from "../../src/core/layout/pageSpec";
+import type { Page } from "../../src/core/layout/paginate";
+import { makeLongScript } from "../../src/features/dev/longScript";
+import { renderPdf, type PdfFonts } from "../../src/features/export/drawPdf";
+import { createLayoutEngine } from "../../src/workers/layoutEngine";
+
+// Draws the feature-length filler script to a PDF, reads it back with
+// pdf.js, and checks it has the engine's pages with lines where the engine
+// put them.
+
+const bytesOf = (file: string) => new Uint8Array(readFileSync(new URL(`../../public/fonts/${file}`, import.meta.url)));
+const fonts: PdfFonts = {
+  latin: bytesOf("CourierPrime-Regular.ttf"),
+  malayalam: bytesOf("NotoSansMalayalam-Regular.ttf"),
+  tamil: bytesOf("NotoSansTamil-Regular.ttf"),
+  devanagari: bytesOf("NotoSansDevanagari-Regular.ttf"),
+};
+const shaping = (bytes: Uint8Array) => fontkit.create(bytes) as ShapingFont;
+
+type TextItem = { str: string; transform: number[] };
+
+let pages: Page[];
+let pdf: Awaited<ReturnType<typeof getDocument>["promise"]>;
+let pdfBytes: Uint8Array;
+
+async function itemsOn(pageNumber: number): Promise<TextItem[]> {
+  const page = await pdf.getPage(pageNumber);
+  const content = await page.getTextContent();
+  return (content.items as TextItem[]).filter((i) => i.str.trim() !== "");
+}
+
+beforeAll(async () => {
+  const run = createLayoutEngine({
+    malayalam: shaping(fonts.malayalam),
+    tamil: shaping(fonts.tamil),
+    devanagari: shaping(fonts.devanagari),
+  });
+  pages = run({ id: 1, elements: makeLongScript(), spec: "us-letter", showMoreContinued: true, sceneNumbers: false }).pages;
+  pdfBytes = await renderPdf(
+    {
+      pages,
+      layout: PAGE_LAYOUTS["us-letter"],
+      titlePage: { title: "Speed test", credit: "Written by", authors: ["A. Student"] },
+      sceneNumbers: "off",
+      title: "Speed test",
+      createdAt: "2026-12-07T09:00:00.000Z",
+    },
+    fonts,
+  );
+  pdf = await getDocument({ data: pdfBytes.slice(), useSystemFonts: false, isEvalSupported: false }).promise;
+}, 60_000);
+
+describe("PDF export", () => {
+  it("is a PDF with a title page plus every engine page", () => {
+    expect(new TextDecoder().decode(pdfBytes.slice(0, 5))).toBe("%PDF-");
+    expect(pages.length).toBe(135);
+    expect(pdf.numPages).toBe(pages.length + 1);
+  });
+
+  it("puts the title page first", async () => {
+    const text = (await itemsOn(1)).map((i) => i.str).join(" ");
+    expect(text).toContain("SPEED TEST");
+    expect(text).toContain("A. Student");
+  });
+
+  it("draws each line at the engine's position", async () => {
+    const page = pages[9]!;
+    const items = await itemsOn(11);
+    const heightPt = 11 * 72;
+    const checked = page.lines.filter((l) => /^[\x20-\x7E]+$/.test(l.text) && l.align === "left");
+    expect(checked.length).toBeGreaterThan(20);
+    for (const line of page.lines.filter((l) => /^[\x20-\x7E]+$/.test(l.text) && l.align === "left")) {
+      const x = 1.5 * 72 + line.indent * 7.2;
+      const baseline = heightPt - (72 + line.y * 12 + 8.637);
+      // The filler repeats lines, so match on text and position together.
+      const match = items.find(
+        (i) =>
+          i.str.trim() === line.text.trim() &&
+          Math.abs(i.transform[4]! - x) < 0.5 &&
+          Math.abs(i.transform[5]! - baseline) < 0.5,
+      );
+      expect(match, `${line.text} at line ${line.y}`).toBeDefined();
+    }
+  });
+
+  it("numbers pages from page 2, top right", async () => {
+    const items = await itemsOn(3);
+    const number = items.find((i) => i.str === "2.");
+    expect(number).toBeDefined();
+    expect(number!.transform[4] + 2 * 7.2).toBeCloseTo(7.5 * 72, 0);
+    expect((await itemsOn(2)).some((i) => i.str === "1.")).toBe(false);
+  });
+
+  it("embeds the fonts instead of relying on the reader's computer", async () => {
+    const raw = new TextDecoder("latin1").decode(pdfBytes);
+    expect(raw).toMatch(/CourierPrime/);
+    expect(raw).toMatch(/NotoSansMalayalam/);
+  });
+});

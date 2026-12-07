@@ -87,6 +87,7 @@ test("Ctrl+S saves to a file, and Open brings that version back", async ({ page 
   await expect(status).toContainText("Saved to The Last Ferry.spiral");
 
   // The cursor is in the script straight away, so typing carries on without a click.
+  await expect(page.locator(".sp-page")).toBeFocused();
   await page.keyboard.type("Typed after opening. ");
   await expect(page.locator(".sp-page")).toContainText("Typed after opening.");
 });

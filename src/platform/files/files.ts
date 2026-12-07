@@ -92,7 +92,12 @@ export async function openProjectFile(): Promise<Result<{ bytes: Uint8Array; tar
 }
 
 function downloadBytes(data: Uint8Array<ArrayBuffer>, name: string): void {
-  const url = URL.createObjectURL(new Blob([data], { type: FILE_MIME_TYPE }));
+  downloadFile(data, name, FILE_MIME_TYPE);
+}
+
+/** Hands bytes to the browser as a download, for example an exported PDF. */
+export function downloadFile(data: Uint8Array<ArrayBuffer>, name: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([data], { type }));
   const link = document.createElement("a");
   link.href = url;
   link.download = name;

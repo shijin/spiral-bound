@@ -274,5 +274,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
     dismissNotice,
     saveToFile,
     openFile,
+    /** The project as it is right now, including unsaved typing. */
+    snapshot: current,
   };
 }

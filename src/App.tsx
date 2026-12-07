@@ -4,6 +4,8 @@ import { ScriptEditor } from "./editor/ScriptEditor";
 import { KeystrokeMeter } from "./features/dev/KeystrokeMeter";
 import { makeDevProject } from "./features/project/devProject";
 import { FileMenu, FileNotice } from "./features/project/FileMenu";
+import { ExportPdfButton } from "./features/export/ExportPdfButton";
+import { usePdfExport } from "./features/export/usePdfExport";
 import { RestoredBanner, SaveStatus } from "./features/project/SaveStatus";
 import { useProject } from "./features/project/useProject";
 import { TitlePageEditor } from "./features/titlePage/TitlePageEditor";
@@ -26,6 +28,7 @@ export default function App() {
     reopenLast: !isSpeedTest,
   });
   const [view, setView] = useState<View>("script");
+  const pdf = usePdfExport(project.snapshot);
 
   if (project.state.status === "loading") {
     return <main className="p-4 text-body text-text-secondary">Opening…</main>;
@@ -50,11 +53,13 @@ export default function App() {
           </button>
         </nav>
         <FileMenu file={project.file} onCommand={onFileCommand} />
+        <ExportPdfButton busy={pdf.busy} onExport={() => void pdf.exportPdf()} />
         <div className="ml-auto">
           <SaveStatus save={project.save} />
         </div>
       </header>
 
+      {pdf.error ? <FileNotice message={pdf.error} onDismiss={pdf.dismissError} /> : null}
       {project.notice ? <FileNotice message={project.notice} onDismiss={project.dismissNotice} /> : null}
       {restoredFrom ? <RestoredBanner from={restoredFrom} onDismiss={project.dismissRestored} /> : null}
 
