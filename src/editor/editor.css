@@ -9,8 +9,8 @@
 */
 
 .sp-desk {
-  background: var(--color-bg-sunken);
-  padding: 2rem 1rem;
+  background: var(--color-desk);
+  padding: 2rem 1rem 4rem;
   overflow-x: auto;
 }
 
@@ -26,8 +26,20 @@
   font-family: var(--font-screenplay);
   font-size: 12pt;
   line-height: 12pt;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
+  border-radius: 2px;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.08),
+    0 12px 32px rgb(40 35 25 / 0.14);
   outline: none;
+}
+
+/* A soft marker on the line being written, with a warm bar in the margin. */
+.sp-page.ProseMirror-focused .sp-el.sp-current {
+  background: var(--color-highlight-subtle);
+  box-shadow:
+    -0.15in 0 0 var(--color-highlight-subtle),
+    0.15in 0 0 var(--color-highlight-subtle),
+    -0.18in 0 0 var(--color-highlight);
 }
 
 .sp-el {
@@ -112,7 +124,7 @@
 
 .sp-break-gap {
   height: 0.3in;
-  background: var(--color-bg-sunken);
+  background: var(--color-desk);
   box-shadow:
     inset 0 4px 4px -4px rgb(0 0 0 / 0.25),
     inset 0 -4px 4px -4px rgb(0 0 0 / 0.25);

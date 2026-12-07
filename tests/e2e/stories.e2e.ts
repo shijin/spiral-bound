@@ -9,7 +9,7 @@ test("start a new script, switch between scripts, and come back to the last one"
   await page.keyboard.type(" Ferry notes.");
 
   await page.getByRole("button", { name: "My Stories" }).click();
-  await page.getByLabel("Title").fill("Night Crossing");
+  await page.getByLabel("Title", { exact: true }).fill("Night Crossing");
   await page.getByLabel("Paper").selectOption("a4");
   await page.getByRole("button", { name: "Create" }).click();
 

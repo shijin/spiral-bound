@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { FileState } from "./useProject";
 import { fileCommandFor, type FileCommand } from "./fileShortcuts";
+import { OpenIcon, SaveIcon } from "../../ui/icons";
 
 type Props = {
   file: FileState;
@@ -8,7 +9,7 @@ type Props = {
 };
 
 const buttonClass =
-  "rounded-md border border-border-strong bg-bg px-3 py-1.5 text-label hover:bg-accent-subtle disabled:cursor-not-allowed disabled:opacity-50";
+  "flex items-center gap-1.5 rounded-lg border border-border-strong bg-bg-elevated px-3 py-1.5 text-label hover:bg-accent-subtle disabled:cursor-not-allowed disabled:opacity-50";
 
 function time(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -33,18 +34,14 @@ export function FileMenu({ file, onCommand }: Props) {
     return () => window.removeEventListener("keydown", onKey, { capture: true });
   }, []);
 
-  const status = !file.name
-    ? "Not saved to a file yet"
-    : file.changed
-      ? `${file.name}: changes not saved to the file yet`
-      : `Saved to ${file.name}${file.savedAt ? ` at ${time(file.savedAt)}` : ""}`;
-
   return (
     <div className="flex items-center gap-2">
       <button type="button" className={buttonClass} disabled={file.busy} onClick={() => onCommand("open")} title="Open (Ctrl+O)">
+        <OpenIcon />
         Open
       </button>
       <button type="button" className={buttonClass} disabled={file.busy} onClick={() => onCommand("save")} title="Save (Ctrl+S)">
+        <SaveIcon />
         Save
       </button>
       <button
@@ -56,10 +53,25 @@ export function FileMenu({ file, onCommand }: Props) {
       >
         Save As
       </button>
-      <span data-testid="file-status" aria-live="polite" className="text-caption text-text-secondary">
+    </div>
+  );
+}
+
+/** Whether the file on disk is up to date, for the status bar. */
+export function FileStatus({ file }: { file: FileState }) {
+  const status = !file.name
+    ? "Not saved to a file yet"
+    : file.changed
+      ? `${file.name}: changes not saved to the file yet`
+      : `Saved to ${file.name}${file.savedAt ? ` at ${time(file.savedAt)}` : ""}`;
+  const dot = !file.name || file.changed ? "bg-warning" : "bg-success";
+  return (
+    <span className="flex items-center gap-1.5">
+      <span aria-hidden="true" className={`size-1.5 rounded-full ${dot}`} />
+      <span data-testid="file-status" aria-live="polite">
         {status}
       </span>
-    </div>
+    </span>
   );
 }
 

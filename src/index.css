@@ -32,6 +32,19 @@
   --color-success: #2f7a4f;
   --color-warning: #a86a12;
   --color-error: #b3372e;
+  /* The surface around the page, and the space between pages. */
+  --color-desk: #e9e5dd;
+  /* The dark side rail and scene list. Kept dark in both themes. */
+  --color-rail: #16202f;
+  --color-rail-panel: #1d2940;
+  --color-rail-card: #243350;
+  --color-rail-card-active: #2d4066;
+  --color-rail-border: #2a3852;
+  --color-rail-text: #e6ebf2;
+  --color-rail-muted: #8e9bb0;
+  /* A warm marker for "you are here": the current line, card and rail item. */
+  --color-highlight: #e0a458;
+  --color-highlight-subtle: #fff6e6;
 
   --text-h1: 1.75rem;
   --text-h1--line-height: 2.25rem;
@@ -72,6 +85,13 @@
   --color-success: #6dbf8e;
   --color-warning: #e0a54a;
   --color-error: #e5776d;
+  --color-desk: #0f0e0d;
+  --color-rail: #0d131d;
+  --color-rail-panel: #141c2b;
+  --color-rail-card: #1b2639;
+  --color-rail-card-active: #24324c;
+  --color-rail-border: #222d42;
+  --color-highlight-subtle: #2e2619;
 }
 
 @layer base {

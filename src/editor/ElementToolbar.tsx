@@ -1,14 +1,34 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { ELEMENT_TYPES, type ElementType } from "../core/model/screenplay";
 import { addOrSetElement } from "./keys/commands";
 import { ELEMENT_SHORTCUTS, KEY_HELP, showKeys } from "./keys/keymap";
+import {
+  ActionIcon,
+  CharacterIcon,
+  DialogueIcon,
+  KeysIcon,
+  ParenIcon,
+  SceneIcon,
+  ShotIcon,
+  TransitionIcon,
+} from "../ui/icons";
+
+const ELEMENT_ICONS: Record<ElementType, () => ReactNode> = {
+  sceneHeading: SceneIcon,
+  action: ActionIcon,
+  character: CharacterIcon,
+  parenthetical: ParenIcon,
+  dialogue: DialogueIcon,
+  transition: TransitionIcon,
+  shot: ShotIcon,
+};
 
 const LABELS: Record<ElementType, string> = {
   sceneHeading: "Scene",
   action: "Action",
   character: "Character",
-  parenthetical: "Parenthetical",
+  parenthetical: "Paren",
   dialogue: "Dialogue",
   transition: "Transition",
   shot: "Shot",
@@ -26,14 +46,12 @@ const HINTS: Record<ElementType, string> = {
 
 type Props = {
   editor: Editor | null;
-  /** Such as "Page 3 of 120". Empty until the first layout is ready. */
-  pageLabel?: string;
 };
 
-// The bar above the page. It shows which element the cursor is in, and
-// clicking a button adds that element, for writers who prefer the mouse
-// to Tab and Enter.
-export function ElementToolbar({ editor, pageLabel }: Props) {
+// The element buttons in the top bar. They show which element the cursor
+// is in, and clicking one adds that element, for writers who prefer the
+// mouse to Tab and Enter.
+export function ElementToolbar({ editor }: Props) {
   const [helpOpen, setHelpOpen] = useState(false);
   const current = useEditorState({
     editor,
@@ -44,10 +62,11 @@ export function ElementToolbar({ editor, pageLabel }: Props) {
     <div
       role="toolbar"
       aria-label="Screenplay elements"
-      className="sticky top-0 z-10 flex flex-wrap justify-center gap-1 border-b border-border-subtle bg-bg-elevated px-3 py-2"
+      className="relative flex items-center gap-0.5 rounded-xl bg-bg-sunken p-1"
     >
       {ELEMENT_TYPES.map((type) => {
         const active = current === type;
+        const ElementIcon = ELEMENT_ICONS[type];
         return (
           <button
             key={type}
@@ -63,32 +82,33 @@ export function ElementToolbar({ editor, pageLabel }: Props) {
               editor.view.focus();
             }}
             className={
-              "rounded-md px-3 py-1.5 text-label " +
+              "flex w-16 flex-col items-center gap-0.5 rounded-lg py-1 text-caption transition-colors " +
               (active
-                ? "bg-accent text-bg"
-                : "text-text-secondary hover:bg-accent-subtle hover:text-text-primary")
+                ? "bg-bg-elevated font-semibold text-accent shadow-sm"
+                : "text-text-secondary hover:bg-bg-elevated hover:text-text-primary")
             }
           >
+            <ElementIcon />
             {LABELS[type]}
           </button>
         );
       })}
-      <span aria-live="polite" className="ml-4 self-center text-caption text-text-secondary tabular-nums">
-        {pageLabel ?? ""}
-      </span>
+      <span className="mx-1 h-8 w-px bg-border-strong" aria-hidden="true" />
       <button
         type="button"
         aria-expanded={helpOpen}
+        title="Keyboard shortcuts"
         onClick={() => setHelpOpen((open) => !open)}
-        className="ml-2 rounded-md border border-border-subtle px-3 py-1.5 text-label text-text-secondary hover:text-text-primary"
+        className="flex w-14 flex-col items-center gap-0.5 rounded-lg py-1 text-caption text-text-secondary hover:bg-bg-elevated hover:text-text-primary"
       >
+        <KeysIcon />
         Keys
       </button>
       {helpOpen ? (
         <div
           role="dialog"
           aria-label="Keyboard shortcuts"
-          className="absolute top-full right-3 mt-1 w-96 rounded-md border border-border-strong bg-bg-elevated p-3 shadow"
+          className="absolute top-full right-0 z-20 mt-2 w-96 rounded-lg border border-border-strong bg-bg-elevated p-3 shadow-lg"
         >
           <table className="w-full text-caption">
             <tbody>
