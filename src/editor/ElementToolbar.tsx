@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { ELEMENT_TYPES, type ElementType } from "../core/model/screenplay";
 import { addOrSetElement } from "./keys/commands";
+import { ELEMENT_SHORTCUTS, KEY_HELP, showKeys } from "./keys/keymap";
 
 const LABELS: Record<ElementType, string> = {
   sceneHeading: "Scene",
@@ -28,6 +30,7 @@ type Props = { editor: Editor | null };
 // clicking a button adds that element, for writers who prefer the mouse
 // to Tab and Enter.
 export function ElementToolbar({ editor }: Props) {
+  const [helpOpen, setHelpOpen] = useState(false);
   const current = useEditorState({
     editor,
     selector: ({ editor: e }) => e?.state.selection.$from.parent.type.name ?? null,
@@ -45,7 +48,7 @@ export function ElementToolbar({ editor }: Props) {
           <button
             key={type}
             type="button"
-            title={HINTS[type]}
+            title={`${HINTS[type]} (${showKeys(ELEMENT_SHORTCUTS[type])})`}
             aria-pressed={active}
             disabled={!editor}
             // Keep focus in the page so the cursor does not jump away.
@@ -66,6 +69,32 @@ export function ElementToolbar({ editor }: Props) {
           </button>
         );
       })}
+      <button
+        type="button"
+        aria-expanded={helpOpen}
+        onClick={() => setHelpOpen((open) => !open)}
+        className="ml-2 rounded-md border border-border-subtle px-3 py-1.5 text-label text-text-secondary hover:text-text-primary"
+      >
+        Keys
+      </button>
+      {helpOpen ? (
+        <div
+          role="dialog"
+          aria-label="Keyboard shortcuts"
+          className="absolute top-full right-3 mt-1 w-96 rounded-md border border-border-strong bg-bg-elevated p-3 shadow"
+        >
+          <table className="w-full text-caption">
+            <tbody>
+              {KEY_HELP.map((k) => (
+                <tr key={k.keys}>
+                  <td className="py-0.5 pr-3 font-semibold whitespace-nowrap">{k.keys}</td>
+                  <td className="py-0.5 text-text-secondary">{k.does}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
     </div>
   );
 }
