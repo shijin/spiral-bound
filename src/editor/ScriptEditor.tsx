@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { UndoRedo } from "@tiptap/extensions";
 import { PAGE_LAYOUTS, type PageSpecId } from "../core/layout/pageSpec";
@@ -7,7 +7,7 @@ import { breakMarkers } from "./layout/breakMarkers";
 import { PageBreaks, pageBreaksKey } from "./layout/PageBreaks";
 import { useLayout } from "./layout/useLayout";
 import { screenplaySchemaExtensions } from "./schema/nodes";
-import { toEditorDoc } from "./convert/convert";
+import { fromEditorDoc, toEditorDoc } from "./convert/convert";
 import { ScreenplayKeys } from "./keys/ScreenplayKeys";
 import { ElementToolbar } from "./ElementToolbar";
 import { UniqueIds } from "./ids/UniqueIds";
@@ -20,18 +20,31 @@ import "./editor.css";
 type Props = {
   initialElements: readonly ScreenplayElement[];
   pageSpec?: PageSpecId;
+  /**
+   * Called on every change with a way to read the script. Reading is left
+   * to the caller, so it only costs time when a save actually happens.
+   */
+  onDocChange?: (readElements: () => ScreenplayElement[]) => void;
 };
 
 // The writing surface. Enter and Tab move between elements; saving
 // arrives in a later step.
-export function ScriptEditor({ initialElements, pageSpec = "us-letter" }: Props) {
+export function ScriptEditor({ initialElements, pageSpec = "us-letter", onDocChange }: Props) {
   // Converted once on first render. After that the editor owns the text,
   // so later prop changes are ignored on purpose.
   const [content] = useState(() => toEditorDoc(initialElements));
+  // Kept in a ref so the editor, created once, always calls the latest one.
+  const onDocChangeRef = useRef(onDocChange);
+  useEffect(() => {
+    onDocChangeRef.current = onDocChange;
+  }, [onDocChange]);
 
   const editor = useEditor({
     extensions: [...screenplaySchemaExtensions, ScreenplayKeys, SmartInput, Autocomplete, UniqueIds, PageBreaks, UndoRedo],
     content,
+    onUpdate: ({ editor: e }) => {
+      onDocChangeRef.current?.(() => fromEditorDoc(e.getJSON()).elements);
+    },
     editorProps: {
       transformPastedHTML: splitLineBreaks,
       attributes: {

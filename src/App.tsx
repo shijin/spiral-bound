@@ -1,18 +1,17 @@
 import { useState } from "react";
 import { PRODUCT_NAME } from "./config/product";
-import type { TitlePage } from "./core/model/screenplay";
 import { ScriptEditor } from "./editor/ScriptEditor";
 import { FileLab } from "./features/dev/FileLab";
 import { KeystrokeMeter } from "./features/dev/KeystrokeMeter";
-import { makeDemoElements } from "./features/dev/demoScript";
-import { makeLongScript } from "./features/dev/longScript";
+import { makeDevProject } from "./features/project/devProject";
+import { RestoredBanner, SaveStatus } from "./features/project/SaveStatus";
+import { useProject } from "./features/project/useProject";
 import { TitlePageEditor } from "./features/titlePage/TitlePageEditor";
 import { TokenPreview } from "./ui/TokenPreview";
 
-// Temporary. Add ?long to the address to load the feature-length speed test
+// Temporary. Add ?long to the address to open the feature-length speed test
 // script with the speed readout. The real app screens replace this later.
 const isSpeedTest = new URLSearchParams(window.location.search).has("long");
-const elements = isSpeedTest ? makeLongScript() : makeDemoElements();
 
 type View = "script" | "title";
 
@@ -21,8 +20,13 @@ const tabClass = (active: boolean) =>
   (active ? "bg-accent text-bg" : "text-text-secondary hover:text-text-primary");
 
 export default function App() {
+  const project = useProject(() => makeDevProject(isSpeedTest ? "long" : "demo"));
   const [view, setView] = useState<View>("script");
-  const [titlePage, setTitlePage] = useState<TitlePage>({ authors: [] });
+
+  if (project.state.status === "loading") {
+    return <main className="p-4 text-body text-text-secondary">Opening…</main>;
+  }
+  const { contents, restoredFrom } = project.state;
 
   return (
     <main>
@@ -36,16 +40,21 @@ export default function App() {
             Title page
           </button>
         </nav>
+        <div className="ml-auto">
+          <SaveStatus save={project.save} />
+        </div>
       </header>
+
+      {restoredFrom ? <RestoredBanner from={restoredFrom} onDismiss={project.dismissRestored} /> : null}
 
       {/* The editor stays mounted while the title page is open, so its
           text and undo history are kept. */}
       <div hidden={view !== "script"}>
-        <ScriptEditor initialElements={elements} />
+        <ScriptEditor initialElements={contents.screenplay.elements} onDocChange={project.onDocChange} />
       </div>
-      {view === "title" ? <TitlePageEditor value={titlePage} onChange={setTitlePage} /> : null}
+      {view === "title" ? <TitlePageEditor value={project.titlePage} onChange={project.setTitlePage} /> : null}
 
-      {isSpeedTest ? <KeystrokeMeter elementCount={elements.length} /> : null}
+      {isSpeedTest ? <KeystrokeMeter elementCount={contents.screenplay.elements.length} /> : null}
       {isSpeedTest ? null : <FileLab />}
       {isSpeedTest ? null : <TokenPreview />}
     </main>
