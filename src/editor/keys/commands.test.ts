@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import { getSchema } from "@tiptap/core";
+import { EditorState, TextSelection, type Command } from "@tiptap/pm/state";
+import type { ElementType } from "../../core/model/screenplay";
+import { screenplaySchemaExtensions } from "../schema/nodes";
+import { enterElement, setElementType } from "./commands";
+import { NEXT_ON_TAB } from "./flow";
+
+const schema = getSchema(screenplaySchemaExtensions);
+
+type Line = [ElementType, string, string];
+
+// Builds a state with the cursor at `offset` inside element number `index`.
+function stateOf(lines: Line[], index: number, offset: number): EditorState {
+  const doc = schema.nodeFromJSON({
+    type: "doc",
+    content: lines.map(([type, id, text]) => ({
+      type,
+      attrs: { id },
+      ...(text ? { content: [{ type: "text", text }] } : {}),
+    })),
+  });
+  let pos = 0;
+  for (let i = 0; i < index; i++) pos += doc.child(i).nodeSize;
+  const state = EditorState.create({ doc });
+  return state.apply(state.tr.setSelection(TextSelection.create(doc, pos + 1 + offset)));
+}
+
+function run(state: EditorState, command: Command): EditorState {
+  let next = state;
+  const handled = command(state, (tr) => {
+    next = state.apply(tr);
+  });
+  expect(handled).toBe(true);
+  return next;
+}
+
+function lines(state: EditorState) {
+  const out: { type: string; id: string; text: string }[] = [];
+  state.doc.forEach((n) => out.push({ type: n.type.name, id: n.attrs.id as string, text: n.textContent }));
+  return out;
+}
+
+describe("Enter", () => {
+  it("after a character cue starts dialogue with a new id", () => {
+    const s = run(stateOf([["character", "c1", "ARJUN"]], 0, 5), enterElement);
+    const l = lines(s);
+    expect(l.map((x) => x.type)).toEqual(["character", "dialogue"]);
+    expect(l[0]?.id).toBe("c1");
+    expect(l[1]?.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(s.selection.$from.parent.type.name).toBe("dialogue");
+  });
+
+  it("after dialogue starts action", () => {
+    const s = run(stateOf([["dialogue", "d1", "Hello."]], 0, 6), enterElement);
+    expect(lines(s).map((x) => x.type)).toEqual(["dialogue", "action"]);
+  });
+
+  it("on an empty dialogue line turns it into action, keeping the id", () => {
+    const s = run(stateOf([["dialogue", "d1", ""]], 0, 0), enterElement);
+    expect(lines(s)).toEqual([{ type: "action", id: "d1", text: "" }]);
+  });
+
+  it("in the middle of a line splits it, and the first half keeps the id", () => {
+    const s = run(stateOf([["action", "a1", "Rain falls."]], 0, 5), enterElement);
+    const l = lines(s);
+    expect(l.map((x) => [x.type, x.text])).toEqual([["action", "Rain "], ["action", "falls."]]);
+    expect(l[0]?.id).toBe("a1");
+    expect(l[1]?.id).not.toBe("a1");
+  });
+
+  it("at the start of a line pushes it down, and the text keeps its id", () => {
+    const s = run(stateOf([["action", "a1", "Rain."]], 0, 0), enterElement);
+    const l = lines(s);
+    expect(l[1]).toEqual({ type: "action", id: "a1", text: "Rain." });
+    expect(l[0]?.text).toBe("");
+  });
+});
+
+describe("Tab", () => {
+  it("turns action into a character cue, keeping id and text", () => {
+    const s = run(stateOf([["action", "a1", "ARJUN"]], 0, 5), setElementType((t) => NEXT_ON_TAB[t]));
+    expect(lines(s)).toEqual([{ type: "character", id: "a1", text: "ARJUN" }]);
+  });
+
+  it("drops the scene number when a scene heading changes type", () => {
+    const doc = schema.nodeFromJSON({
+      type: "doc",
+      content: [{ type: "sceneHeading", attrs: { id: "s1", sceneNumber: "4A" }, content: [{ type: "text", text: "INT. ROOM" }] }],
+    });
+    const state = EditorState.create({ doc, selection: TextSelection.create(doc, 3) });
+    const s = run(state, setElementType((t) => NEXT_ON_TAB[t]));
+    expect(s.doc.firstChild?.type.name).toBe("action");
+    expect(s.doc.firstChild?.attrs).toEqual({ id: "s1" });
+  });
+});

@@ -4,21 +4,22 @@ import { UndoRedo } from "@tiptap/extensions";
 import type { ScreenplayElement } from "../core/model/screenplay";
 import { screenplaySchemaExtensions } from "./schema/nodes";
 import { toEditorDoc } from "./convert/convert";
+import { ScreenplayKeys } from "./keys/ScreenplayKeys";
 import "./editor.css";
 
 type Props = {
   initialElements: readonly ScreenplayElement[];
 };
 
-// The writing surface. For now it only shows and edits text; element
-// switching (Tab, Enter) and saving arrive in the next steps.
+// The writing surface. Enter and Tab move between elements; saving
+// arrives in a later step.
 export function ScriptEditor({ initialElements }: Props) {
   // Converted once on first render. After that the editor owns the text,
   // so later prop changes are ignored on purpose.
   const [content] = useState(() => toEditorDoc(initialElements));
 
   const editor = useEditor({
-    extensions: [...screenplaySchemaExtensions, UndoRedo],
+    extensions: [...screenplaySchemaExtensions, ScreenplayKeys, UndoRedo],
     content,
     editorProps: {
       attributes: {
