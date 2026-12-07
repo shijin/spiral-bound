@@ -1,0 +1,71 @@
+/*
+  Screenplay page layout, measured from the left edge of a US Letter page:
+  action and scene headings at 1.5in, dialogue at 2.5in, parentheticals at
+  3.1in, character cues at 3.7in, right margin at 1in.
+  The page itself starts at 1.5in, so indents below are relative to that.
+  These numbers will move into the shared layout engine in P1.5, so the
+  screen and the PDF can never disagree.
+*/
+
+.sp-desk {
+  background: var(--color-bg-sunken);
+  padding: 2rem 1rem;
+  overflow-x: auto;
+}
+
+.sp-page {
+  box-sizing: content-box;
+  width: 6in;
+  min-height: 9in;
+  margin: 0 auto;
+  padding: 1in 1in 1in 1.5in;
+  background: var(--color-page);
+  color: var(--color-text-primary);
+  font-family: var(--font-screenplay);
+  font-size: 12pt;
+  line-height: 12pt;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
+  outline: none;
+}
+
+.sp-el {
+  margin: 0;
+  white-space: pre-wrap;
+  /* Blank line before most elements, as in a printed script. */
+  margin-top: 12pt;
+}
+
+.sp-el:first-child {
+  margin-top: 0;
+}
+
+.sp-sceneHeading,
+.sp-character,
+.sp-transition,
+.sp-shot {
+  text-transform: uppercase;
+}
+
+.sp-sceneHeading {
+  margin-top: 24pt;
+}
+
+.sp-character {
+  margin-left: 2.2in;
+}
+
+.sp-parenthetical {
+  margin-top: 0;
+  margin-left: 1.6in;
+  max-width: 2in;
+}
+
+.sp-dialogue {
+  margin-top: 0;
+  margin-left: 1in;
+  max-width: 3.5in;
+}
+
+.sp-transition {
+  text-align: right;
+}
