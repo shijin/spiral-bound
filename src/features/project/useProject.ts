@@ -12,6 +12,7 @@ import {
   saveWorkingCopy,
   touchRecentProject,
 } from "../../platform/storage/workingCopy";
+import { addCheckpoint, dueForAutoCheckpoint } from "../../core/revisions/revisions";
 import { Autosaver } from "./autosaver";
 import {
   THIS_APP,
@@ -90,6 +91,17 @@ export function useProject({ makeNew, reopenLast }: Options) {
     };
   }, []);
 
+  /** Keeps new revisions with the project, leaving the script itself to the editor. */
+  const keepRevisions = useCallback((withRevisions: ProjectContents) => {
+    const start = base.current;
+    if (!start) return;
+    base.current = {
+      ...start,
+      revisionIndex: withRevisions.revisionIndex,
+      revisionSnapshots: withRevisions.revisionSnapshots,
+    };
+  }, []);
+
   /** Shows a project in the editor and title page. */
   const show = useCallback((contents: ProjectContents, restoredFrom: string | null) => {
     base.current = contents;
@@ -144,10 +156,15 @@ export function useProject({ makeNew, reopenLast }: Options) {
   // The autosaver, and saving straight away when the tab is hidden or closed.
   useEffect(() => {
     const autosaver = new Autosaver(async () => {
-      const contents = current();
+      let contents = current();
       if (!contents) return;
       setSave({ kind: "saving" });
       const now = new Date().toISOString();
+      // Every ten minutes or so of writing, a checkpoint goes into the revision history.
+      if (dueForAutoCheckpoint(contents, now)) {
+        contents = await addCheckpoint(contents, { kind: "auto", now });
+        keepRevisions(contents);
+      }
       const result = await saveWorkingCopy(db, contents, now);
       setSave(result.ok ? { kind: "saved", at: now } : { kind: "failed", message: result.error.message });
     });
@@ -166,7 +183,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
       autosaver.dispose();
       saver.current = null;
     };
-  }, [current]);
+  }, [current, keepRevisions]);
 
   const markChanged = useCallback(() => {
     saver.current?.changed();
@@ -214,15 +231,17 @@ export function useProject({ makeNew, reopenLast }: Options) {
       runExclusive(async () => {
         // Anything still waiting is stored first, so the browser copy and the file match afterwards.
         await saver.current?.flush();
-        const contents = current();
-        if (!contents) return;
+        const latest = current();
+        if (!latest) return;
         let chosen = target.current;
         if (!chosen || mode === "save-as") {
-          const picked = await chooseSaveTarget(suggestedFileName(contents));
+          const picked = await chooseSaveTarget(suggestedFileName(latest));
           if (!picked.ok) return setNotice(fileErrorMessage(picked.error));
           chosen = picked.value;
         }
         const now = new Date().toISOString();
+        // Each save to a file is also a checkpoint in the revision history.
+        const contents = await addCheckpoint(latest, { kind: "save", now });
         const result = await saveContentsToFile(db, writeToTarget, contents, chosen, createdBy.current, now);
         if (!result.ok) return setNotice(fileErrorMessage(result.error));
         base.current = result.value;

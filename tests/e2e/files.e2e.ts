@@ -54,6 +54,14 @@ const savedFirstBytes = (page: Page) =>
     return bytes ? [...bytes.slice(0, 2)] : null;
   });
 
+const savedFileHasRevision = (page: Page) =>
+  page.evaluate(() => {
+    const files = (window as unknown as { testFiles: Map<string, Uint8Array> }).testFiles;
+    const bytes = files.get("The Last Ferry.spiral");
+    // File names inside a zip are stored as plain text.
+    return bytes ? new TextDecoder("latin1").decode(bytes).includes("revisions/r-") : false;
+  });
+
 const dialogCounts = (page: Page) =>
   page.evaluate(() => (window as unknown as { testCounts: { save: number; open: number } }).testCounts);
 
@@ -71,6 +79,8 @@ test("Ctrl+S saves to a file, and Open brings that version back", async ({ page 
   await expect(status).toContainText("Saved to The Last Ferry.spiral");
   // A zip file starts with the letters PK.
   expect(await savedFirstBytes(page)).toEqual([0x50, 0x4b]);
+  // The save is also kept as a checkpoint in the revision history inside the file.
+  expect(await savedFileHasRevision(page)).toBe(true);
 
   await page.keyboard.type(" Unsaved words.");
   await expect(status).toContainText("changes not saved");
