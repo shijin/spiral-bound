@@ -1,0 +1,23 @@
+import { expect, test } from "@playwright/test";
+import { PRODUCT_NAME } from "../../src/config/product";
+
+test("the app loads and shows the product name", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: `${PRODUCT_NAME} tokens` })).toBeVisible();
+});
+
+test("nothing is fetched from the internet, fonts included", async ({ page }) => {
+  const external: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).hostname !== "localhost") external.push(request.url());
+  });
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  expect(external).toEqual([]);
+});
+
+test("the theme switches between light and dark", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Toggle light and dark" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
