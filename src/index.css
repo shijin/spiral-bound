@@ -10,6 +10,13 @@
   --text-*: initial;
 
   --font-sans: system-ui, "Segoe UI", Roboto, sans-serif;
+  /* Courier Prime matches Courier's fixed letter width, which pagination
+     depends on. Indic scripts have no Courier glyphs and fall back to Noto. */
+  --font-screenplay: "Courier Prime", "Noto Sans Devanagari", "Noto Sans Malayalam", "Noto Sans Tamil", monospace;
+
+  /* 12 point type on 12 point lines gives the standard 6 lines per inch. */
+  --text-screenplay: 12pt;
+  --text-screenplay--line-height: 12pt;
 
   --color-bg: #fbfaf7;
   --color-bg-elevated: #ffffff;

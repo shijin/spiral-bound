@@ -40,6 +40,16 @@ export function TokenPreview() {
         <p className="text-body text-accent">Accent</p>
       </section>
 
+      <section className="mb-8 rounded-lg border border-border-subtle bg-page p-8 font-screenplay text-screenplay">
+        <p>EXT. FORT KOCHI JETTY - NIGHT</p>
+        <p className="mt-[12pt]">Rain on the water. MEERA waits under a broken lamp.</p>
+        <p className="mt-[12pt] ml-[2.2in]">MEERA</p>
+        <p className="ml-[1in] max-w-[3.5in]">നീ എവിടെ ആയിരുന്നു? You said nine.</p>
+        <p className="mt-[12pt] ml-[1in] max-w-[3.5in]">நீ எங்கே இருந்தாய்? तुम कहाँ थे?</p>
+        <p className="mt-[12pt] italic">Italic Courier</p>
+        <p className="font-bold">BOLD COURIER</p>
+      </section>
+
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {colorTokens.map((name) => (
           <div key={name} className="rounded-lg border border-border-subtle bg-bg-elevated p-3">
