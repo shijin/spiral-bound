@@ -25,11 +25,13 @@ type Props = {
    * to the caller, so it only costs time when a save actually happens.
    */
   onDocChange?: (readElements: () => ScreenplayElement[]) => void;
+  /** Put the cursor at the start straight away, for example after a file was opened. */
+  autoFocus?: boolean;
 };
 
 // The writing surface. Enter and Tab move between elements; saving
 // arrives in a later step.
-export function ScriptEditor({ initialElements, pageSpec = "us-letter", onDocChange }: Props) {
+export function ScriptEditor({ initialElements, pageSpec = "us-letter", onDocChange, autoFocus = false }: Props) {
   // Converted once on first render. After that the editor owns the text,
   // so later prop changes are ignored on purpose.
   const [content] = useState(() => toEditorDoc(initialElements));
@@ -42,6 +44,7 @@ export function ScriptEditor({ initialElements, pageSpec = "us-letter", onDocCha
   const editor = useEditor({
     extensions: [...screenplaySchemaExtensions, ScreenplayKeys, SmartInput, Autocomplete, UniqueIds, PageBreaks, UndoRedo],
     content,
+    autofocus: autoFocus ? "start" : false,
     onUpdate: ({ editor: e }) => {
       onDocChangeRef.current?.(() => fromEditorDoc(e.getJSON()).elements);
     },

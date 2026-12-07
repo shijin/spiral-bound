@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { PRODUCT_NAME } from "./config/product";
 import { ScriptEditor } from "./editor/ScriptEditor";
-import { FileLab } from "./features/dev/FileLab";
 import { KeystrokeMeter } from "./features/dev/KeystrokeMeter";
 import { makeDevProject } from "./features/project/devProject";
+import { FileMenu, FileNotice } from "./features/project/FileMenu";
 import { RestoredBanner, SaveStatus } from "./features/project/SaveStatus";
 import { useProject } from "./features/project/useProject";
 import { TitlePageEditor } from "./features/titlePage/TitlePageEditor";
@@ -20,13 +20,22 @@ const tabClass = (active: boolean) =>
   (active ? "bg-accent text-bg" : "text-text-secondary hover:text-text-primary");
 
 export default function App() {
-  const project = useProject(() => makeDevProject(isSpeedTest ? "long" : "demo"));
+  const project = useProject({
+    makeNew: () => makeDevProject(isSpeedTest ? "long" : "demo"),
+    // The speed test always opens its own script.
+    reopenLast: !isSpeedTest,
+  });
   const [view, setView] = useState<View>("script");
 
   if (project.state.status === "loading") {
     return <main className="p-4 text-body text-text-secondary">Opening…</main>;
   }
-  const { contents, restoredFrom } = project.state;
+  const { contents, restoredFrom, openCount } = project.state;
+
+  const onFileCommand = (command: "save" | "save-as" | "open") => {
+    if (command === "open") void project.openFile();
+    else void project.saveToFile(command);
+  };
 
   return (
     <main>
@@ -40,22 +49,30 @@ export default function App() {
             Title page
           </button>
         </nav>
+        <FileMenu file={project.file} onCommand={onFileCommand} />
         <div className="ml-auto">
           <SaveStatus save={project.save} />
         </div>
       </header>
 
+      {project.notice ? <FileNotice message={project.notice} onDismiss={project.dismissNotice} /> : null}
       {restoredFrom ? <RestoredBanner from={restoredFrom} onDismiss={project.dismissRestored} /> : null}
 
       {/* The editor stays mounted while the title page is open, so its
           text and undo history are kept. */}
       <div hidden={view !== "script"}>
-        <ScriptEditor initialElements={contents.screenplay.elements} onDocChange={project.onDocChange} />
+        {/* A new key when another file is opened, so the editor starts fresh with its text. */}
+        <ScriptEditor
+          key={`${contents.project.id}-${openCount}`}
+          pageSpec={contents.project.settings.pageSpec}
+          autoFocus={openCount > 0}
+          initialElements={contents.screenplay.elements}
+          onDocChange={project.onDocChange}
+        />
       </div>
       {view === "title" ? <TitlePageEditor value={project.titlePage} onChange={project.setTitlePage} /> : null}
 
       {isSpeedTest ? <KeystrokeMeter elementCount={contents.screenplay.elements.length} /> : null}
-      {isSpeedTest ? null : <FileLab />}
       {isSpeedTest ? null : <TokenPreview />}
     </main>
   );

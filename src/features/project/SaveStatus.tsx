@@ -26,7 +26,7 @@ export function RestoredBanner({ from, onDismiss }: { from: string; onDismiss: (
   return (
     <div role="status" className="flex items-center justify-center gap-3 bg-accent-subtle px-4 py-2 text-label">
       <span>
-        Restored your latest work from {time(from)}. It has not been saved to a file yet.
+        Restored your latest work from {time(from)}. It has changes that are not in a saved file yet.
       </span>
       <button type="button" onClick={onDismiss} className="rounded-md px-2 py-0.5 underline">
         OK

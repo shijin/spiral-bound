@@ -1,0 +1,115 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// The real save and open dialogs cannot be clicked by a test, so these stand
+// in for them. They keep "files" in memory and count how often a dialog opened.
+async function fakeFileDialogs(page: Page) {
+  await page.addInitScript(() => {
+    const files = new Map<string, Uint8Array>();
+    const counts = { save: 0, open: 0 };
+    const handleFor = (name: string) => ({
+      kind: "file",
+      name,
+      requestPermission: () => Promise.resolve("granted"),
+      createWritable: () => {
+        const parts: Uint8Array[] = [];
+        return Promise.resolve({
+          write: (data: Uint8Array) => {
+            parts.push(new Uint8Array(data));
+            return Promise.resolve();
+          },
+          close: () => {
+            const size = parts.reduce((n, p) => n + p.length, 0);
+            const all = new Uint8Array(size);
+            let at = 0;
+            for (const p of parts) {
+              all.set(p, at);
+              at += p.length;
+            }
+            files.set(name, all);
+            return Promise.resolve();
+          },
+        });
+      },
+      getFile: () => Promise.resolve(new File([files.get(name) ?? new Uint8Array()], name)),
+    });
+    Object.assign(window, {
+      testFiles: files,
+      testCounts: counts,
+      showSaveFilePicker: (options: { suggestedName: string }) => {
+        counts.save += 1;
+        return Promise.resolve(handleFor(options.suggestedName));
+      },
+      showOpenFilePicker: () => {
+        counts.open += 1;
+        return Promise.resolve([handleFor([...files.keys()][0] ?? "missing.spiral")]);
+      },
+    });
+  });
+}
+
+const savedFirstBytes = (page: Page) =>
+  page.evaluate(() => {
+    const files = (window as unknown as { testFiles: Map<string, Uint8Array> }).testFiles;
+    const bytes = files.get("The Last Ferry.spiral");
+    return bytes ? [...bytes.slice(0, 2)] : null;
+  });
+
+const dialogCounts = (page: Page) =>
+  page.evaluate(() => (window as unknown as { testCounts: { save: number; open: number } }).testCounts);
+
+test("Ctrl+S saves to a file, and Open brings that version back", async ({ page }) => {
+  await fakeFileDialogs(page);
+  await page.goto("/");
+  const status = page.getByTestId("file-status");
+  await expect(status).toHaveText("Not saved to a file yet");
+
+  const lines = page.locator(".sp-page > p");
+  await lines.last().click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Saved words.");
+  await page.keyboard.press("Control+s");
+  await expect(status).toContainText("Saved to The Last Ferry.spiral");
+  // A zip file starts with the letters PK.
+  expect(await savedFirstBytes(page)).toEqual([0x50, 0x4b]);
+
+  await page.keyboard.type(" Unsaved words.");
+  await expect(status).toContainText("changes not saved");
+
+  // Saving again goes to the same file without asking where.
+  await page.keyboard.press("Control+s");
+  await expect(status).toContainText("Saved to The Last Ferry.spiral");
+  expect((await dialogCounts(page)).save).toBe(1);
+
+  await page.keyboard.type(" Lost words.");
+  await page.getByRole("button", { name: "Open" }).click();
+  await expect(page.locator(".sp-page")).toContainText("Unsaved words.");
+  await expect(page.locator(".sp-page")).not.toContainText("Lost words.");
+  await expect(status).toContainText("Saved to The Last Ferry.spiral");
+
+  // The cursor is in the script straight away, so typing carries on without a click.
+  await page.keyboard.type("Typed after opening. ");
+  await expect(page.locator(".sp-page")).toContainText("Typed after opening.");
+});
+
+test("Save As always asks where", async ({ page }) => {
+  await fakeFileDialogs(page);
+  await page.goto("/");
+  await page.locator(".sp-page > p").first().click();
+  await page.keyboard.press("Control+s");
+  await expect(page.getByTestId("file-status")).toContainText("Saved to");
+  await page.keyboard.press("Control+Shift+s");
+  await expect.poll(async () => (await dialogCounts(page)).save).toBe(2);
+});
+
+test("without the file dialogs, Save downloads the file", async ({ page }) => {
+  // Firefox and Safari have no save dialog for web apps, so the file downloads instead.
+  await page.addInitScript(() => {
+    Object.assign(window, { showSaveFilePicker: undefined, showOpenFilePicker: undefined });
+  });
+  await page.goto("/");
+  await page.locator(".sp-page > p").first().click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await download).suggestedFilename()).toBe("The Last Ferry.spiral");
+  await expect(page.getByTestId("file-status")).toContainText("Saved to The Last Ferry.spiral");
+});
