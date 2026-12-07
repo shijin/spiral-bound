@@ -8,6 +8,7 @@ import { ScreenplayKeys } from "./keys/ScreenplayKeys";
 import { ElementToolbar } from "./ElementToolbar";
 import { UniqueIds } from "./ids/UniqueIds";
 import { splitLineBreaks } from "./paste/splitLineBreaks";
+import { SmartInput } from "./smart/SmartInput";
 import "./editor.css";
 
 type Props = {
@@ -22,7 +23,7 @@ export function ScriptEditor({ initialElements }: Props) {
   const [content] = useState(() => toEditorDoc(initialElements));
 
   const editor = useEditor({
-    extensions: [...screenplaySchemaExtensions, ScreenplayKeys, UniqueIds, UndoRedo],
+    extensions: [...screenplaySchemaExtensions, ScreenplayKeys, SmartInput, UniqueIds, UndoRedo],
     content,
     editorProps: {
       transformPastedHTML: splitLineBreaks,
