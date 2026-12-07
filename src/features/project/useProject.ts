@@ -22,7 +22,8 @@ import {
 } from "../../core/revisions/revisions";
 import type { Screenplay } from "../../core/model/screenplay";
 import { Autosaver } from "./autosaver";
-import { makeNewProject, type NewProjectOptions } from "./newProject";
+import { describeImport, readFdx } from "../import/fdx";
+import { makeImportedProject, makeNewProject, type NewProjectOptions } from "./newProject";
 import {
   THIS_APP,
   fileErrorMessage,
@@ -361,6 +362,24 @@ export function useProject({ makeNew, reopenLast }: Options) {
     [runExclusive, showStored],
   );
 
+  /** Brings in a script saved by another app (Final Draft .fdx) as a new project. */
+  const importScript = useCallback(
+    (picked: File) =>
+      runExclusive(async () => {
+        await saver.current?.flush();
+        const read = readFdx(await picked.text());
+        if (!read.ok) return setNotice(read.error.message);
+        const now = new Date().toISOString();
+        const contents = makeImportedProject(read.value, picked.name.replace(/\.[^.]+$/, ""), now);
+        const stored = await saveWorkingCopy(db, contents, now);
+        if (!stored.ok) return setNotice(`The script could not be stored in this browser: ${stored.error.message}`);
+        showStored({ contents, copy: null, target: null }, false);
+        setNotice(describeImport(contents.project.title, read.value.report));
+        void rememberRecent(contents, now);
+      }),
+    [runExclusive, showStored],
+  );
+
   const recentProjects = useCallback(async (): Promise<RecentProject[]> => {
     const recent = await listRecentProjects(db);
     return recent.ok ? recent.value : [];
@@ -427,6 +446,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
     restoreDraft,
     openStored,
     createProject,
+    importScript,
     recentProjects,
     /** The project as it is right now, including unsaved typing. */
     snapshot: current,

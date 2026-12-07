@@ -137,3 +137,24 @@
   text-align: right;
   color: var(--color-text-secondary);
 }
+
+/* Scene numbers in the margins, like the PDF: 0.75in in from each paper edge. */
+.sp-numbers-left .sp-sceneHeading[data-number],
+.sp-numbers-both .sp-sceneHeading[data-number] {
+  position: relative;
+}
+
+.sp-numbers-left .sp-sceneHeading[data-number]::before,
+.sp-numbers-both .sp-sceneHeading[data-number]::before {
+  content: attr(data-number);
+  position: absolute;
+  right: calc(100% + 0.25in);
+  white-space: nowrap;
+}
+
+.sp-numbers-both .sp-sceneHeading[data-number]::after {
+  content: attr(data-number);
+  position: absolute;
+  left: calc(100% + 0.25in);
+  white-space: nowrap;
+}

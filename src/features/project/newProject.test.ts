@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readProjectFile } from "../../core/format/read";
 import { writeProjectFile } from "../../core/format/write";
-import { makeNewProject } from "./newProject";
+import { makeImportedProject, makeNewProject } from "./newProject";
 
 const now = "2026-12-07T15:00:00.000Z";
 
@@ -33,5 +33,22 @@ describe("makeNewProject", () => {
     });
     const read = await readProjectFile(bytes);
     expect(read.ok && read.value.problems).toEqual([]);
+  });
+});
+
+describe("makeImportedProject", () => {
+  const screenplay = { titlePage: { title: "The Hidden Truth", authors: [] }, elements: [] };
+
+  it("keeps the imported paper, scene numbers and title", () => {
+    const contents = makeImportedProject({ screenplay, pageSpec: "a4", sceneNumbers: "both" }, "file name", now);
+    expect(contents.project.title).toBe("The Hidden Truth");
+    expect(contents.project.settings).toMatchObject({ pageSpec: "a4", sceneNumbers: "both" });
+  });
+
+  it("uses the file name when the title page has no title", () => {
+    const untitled = { titlePage: { authors: [] }, elements: [] };
+    expect(makeImportedProject({ screenplay: untitled, pageSpec: "us-letter", sceneNumbers: "off" }, "my-script", now).project.title).toBe(
+      "my-script",
+    );
   });
 });

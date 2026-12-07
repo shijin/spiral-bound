@@ -29,6 +29,7 @@ export default function App() {
   // Places in the top bar and status bar that the script editor fills.
   const [toolbarSlot, setToolbarSlot] = useState<HTMLElement | null>(null);
   const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null);
+  const [scenesSlot, setScenesSlot] = useState<HTMLElement | null>(null);
 
   if (project.state.status === "loading") {
     return <main className="p-4 text-body text-text-secondary">Opening…</main>;
@@ -66,48 +67,55 @@ export default function App() {
         {project.notice ? <FileNotice message={project.notice} onDismiss={project.dismissNotice} /> : null}
         {restoredFrom ? <RestoredBanner from={restoredFrom} onDismiss={project.dismissRestored} /> : null}
 
-        <main className="min-h-0 flex-1 overflow-auto bg-desk">
-          {/* The editor stays mounted while other views are open, so its
-              text and undo history are kept. */}
-          <div hidden={view !== "script"}>
-            {/* A new key when another file is opened, so the editor starts fresh with its text. */}
-            <ScriptEditor
-              key={`${contents.project.id}-${openCount}`}
-              pageSpec={contents.project.settings.pageSpec}
-              autoFocus={openCount > 0}
-              initialElements={contents.screenplay.elements}
-              onDocChange={project.onDocChange}
-              toolbarTarget={view === "script" ? toolbarSlot : null}
-              statusTarget={view === "script" ? statusSlot : null}
-            />
-          </div>
-          {view === "title" ? <TitlePageEditor value={project.titlePage} onChange={project.setTitlePage} /> : null}
-          {view === "stories" ? (
-            <MyStories
-              currentProjectId={contents.project.id}
-              busy={project.file.busy}
-              loadRecent={project.recentProjects}
-              onCreate={(newTitle, pageSpec) =>
-                void project.createProject({ title: newTitle, pageSpec }).then(() => setView("script"))
-              }
-              onOpenRecent={(id) => void project.openStored(id).then(() => setView("script"))}
-              onOpenFile={() => onFileCommand("open")}
-            />
-          ) : null}
-          {view === "drafts" ? (
-            <DraftsPanel
-              revisions={project.revisions}
-              busy={project.file.busy}
-              onSaveNamed={(name) => void project.saveNamedDraft(name)}
-              onRename={project.renameDraft}
-              onRestore={(id) => {
-                void project.restoreDraft(id).then(() => setView("script"));
-              }}
-              screenplayOf={project.draftScreenplay}
-            />
-          ) : null}
-          {isSpeedTest ? <KeystrokeMeter elementCount={contents.screenplay.elements.length} /> : null}
-        </main>
+        <div className="flex min-h-0 flex-1">
+          {/* The scene cards, filled by the script editor. */}
+          <div ref={setScenesSlot} hidden={view !== "script"} className="shrink-0" />
+          <main className="min-h-0 min-w-0 flex-1 overflow-auto bg-desk">
+            {/* The editor stays mounted while other views are open, so its
+                text and undo history are kept. */}
+            <div hidden={view !== "script"}>
+              {/* A new key when another file is opened, so the editor starts fresh with its text. */}
+              <ScriptEditor
+                key={`${contents.project.id}-${openCount}`}
+                pageSpec={contents.project.settings.pageSpec}
+                autoFocus={openCount > 0}
+                initialElements={contents.screenplay.elements}
+                onDocChange={project.onDocChange}
+                toolbarTarget={view === "script" ? toolbarSlot : null}
+                statusTarget={view === "script" ? statusSlot : null}
+                scenesTarget={scenesSlot}
+                sceneNumbers={contents.project.settings.sceneNumbers}
+              />
+            </div>
+            {view === "title" ? <TitlePageEditor value={project.titlePage} onChange={project.setTitlePage} /> : null}
+            {view === "stories" ? (
+              <MyStories
+                currentProjectId={contents.project.id}
+                busy={project.file.busy}
+                loadRecent={project.recentProjects}
+                onCreate={(newTitle, pageSpec) =>
+                  void project.createProject({ title: newTitle, pageSpec }).then(() => setView("script"))
+                }
+                onOpenRecent={(id) => void project.openStored(id).then(() => setView("script"))}
+                onOpenFile={() => onFileCommand("open")}
+                onImport={(picked) => void project.importScript(picked).then(() => setView("script"))}
+              />
+            ) : null}
+            {view === "drafts" ? (
+              <DraftsPanel
+                revisions={project.revisions}
+                busy={project.file.busy}
+                onSaveNamed={(name) => void project.saveNamedDraft(name)}
+                onRename={project.renameDraft}
+                onRestore={(id) => {
+                  void project.restoreDraft(id).then(() => setView("script"));
+                }}
+                screenplayOf={project.draftScreenplay}
+              />
+            ) : null}
+            {isSpeedTest ? <KeystrokeMeter elementCount={contents.screenplay.elements.length} /> : null}
+          </main>
+        </div>
 
         <footer className="flex h-8 shrink-0 items-center gap-5 border-t border-border-subtle bg-bg px-4 text-caption text-text-secondary">
           <div ref={setStatusSlot} className="flex items-center gap-5" />

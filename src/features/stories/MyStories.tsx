@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PAGE_LAYOUTS } from "../../core/layout/pageSpec";
 import { PAGE_SPECS, type PageSpecId } from "../../core/model/project";
 import type { RecentProject } from "../../platform/storage/db";
@@ -10,6 +10,7 @@ type Props = {
   onCreate: (title: string, pageSpec: PageSpecId) => void;
   onOpenRecent: (projectId: string) => void;
   onOpenFile: () => void;
+  onImport: (file: File) => void;
 };
 
 const buttonClass =
@@ -23,10 +24,11 @@ function when(iso: string): string {
 
 // The home screen: start a new script, open a file, or carry on with one
 // kept in this browser.
-export function MyStories({ currentProjectId, busy, loadRecent, onCreate, onOpenRecent, onOpenFile }: Props) {
+export function MyStories({ currentProjectId, busy, loadRecent, onCreate, onOpenRecent, onOpenFile, onImport }: Props) {
   const [recent, setRecent] = useState<RecentProject[] | null>(null);
   const [title, setTitle] = useState("");
   const [pageSpec, setPageSpec] = useState<PageSpecId>("us-letter");
+  const importInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -80,6 +82,31 @@ export function MyStories({ currentProjectId, busy, loadRecent, onCreate, onOpen
               Create
             </button>
           </form>
+        </section>
+
+        <section aria-label="Import a script" className="flex flex-col gap-3">
+          <h2 className="text-h2">Bring in a script</h2>
+          <p className="text-body text-text-secondary">
+            From WriterSolo, WriterDuet, Final Draft, Fade In or Highland: save or export it there as a Final Draft
+            (.fdx) file, then import it here. It opens as a new script; the original file is not changed.
+          </p>
+          <div>
+            <button type="button" className={buttonClass} disabled={busy} onClick={() => importInput.current?.click()}>
+              Import a Final Draft file (.fdx)…
+            </button>
+            <input
+              ref={importInput}
+              type="file"
+              accept=".fdx"
+              aria-label="Script file to import"
+              className="hidden"
+              onChange={(e) => {
+                const picked = e.target.files?.[0];
+                e.target.value = "";
+                if (picked) onImport(picked);
+              }}
+            />
+          </div>
         </section>
 
         <section aria-label="Recent scripts" className="flex flex-col gap-3">

@@ -45,6 +45,10 @@
   /* A warm marker for "you are here": the current line, card and rail item. */
   --color-highlight: #e0a458;
   --color-highlight-subtle: #fff6e6;
+  /* Scene card stripes: interior, exterior, and anything else. */
+  --color-scene-int: #6fa8dc;
+  --color-scene-ext: #7fb77e;
+  --color-scene-other: #b39ddb;
 
   --text-h1: 1.75rem;
   --text-h1--line-height: 2.25rem;

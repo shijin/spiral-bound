@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { UndoRedo } from "@tiptap/extensions";
 import { PAGE_LAYOUTS, type PageSpecId } from "../core/layout/pageSpec";
+import type { SceneNumberMode } from "../core/model/project";
 import type { ScreenplayElement } from "../core/model/screenplay";
 import { breakMarkers } from "./layout/breakMarkers";
 import { PageBreaks, pageBreaksKey } from "./layout/PageBreaks";
@@ -17,6 +18,9 @@ import { splitLineBreaks } from "./paste/splitLineBreaks";
 import { SmartInput } from "./smart/SmartInput";
 import { Autocomplete } from "./autocomplete/Autocomplete";
 import { AutocompleteMenu } from "./autocomplete/AutocompleteMenu";
+import { SceneCards } from "./scenes/SceneCards";
+import { linesOf, listScenes, sceneAt, type SceneCard } from "./scenes/sceneList";
+import { SceneNumbers, sceneNumbersKey } from "./scenes/SceneNumbers";
 import "./editor.css";
 
 type Props = {
@@ -33,6 +37,10 @@ type Props = {
   toolbarTarget?: HTMLElement | null;
   /** Where in the app's status bar the page and word count go. */
   statusTarget?: HTMLElement | null;
+  /** Where the scene cards go. */
+  scenesTarget?: HTMLElement | null;
+  /** Which page margins show scene numbers. */
+  sceneNumbers?: SceneNumberMode;
 };
 
 const WORDS = /\S+/g;
@@ -46,6 +54,8 @@ export function ScriptEditor({
   autoFocus = false,
   toolbarTarget = null,
   statusTarget = null,
+  scenesTarget = null,
+  sceneNumbers = "off",
 }: Props) {
   // Converted once on first render. After that the editor owns the text,
   // so later prop changes are ignored on purpose.
@@ -57,7 +67,7 @@ export function ScriptEditor({
   }, [onDocChange]);
 
   const editor = useEditor({
-    extensions: [...screenplaySchemaExtensions, ScreenplayKeys, SmartInput, Autocomplete, UniqueIds, PageBreaks, CurrentLine, UndoRedo],
+    extensions: [...screenplaySchemaExtensions, ScreenplayKeys, SmartInput, Autocomplete, UniqueIds, PageBreaks, CurrentLine, SceneNumbers, UndoRedo],
     content,
     autofocus: autoFocus ? "start" : false,
     onUpdate: ({ editor: e }) => {
@@ -82,6 +92,38 @@ export function ScriptEditor({
     const markers = breakMarkers(layout.pages, PAGE_LAYOUTS[pageSpec].linesPerPage);
     editor.view.dispatch(editor.state.tr.setMeta(pageBreaksKey, markers).setMeta("addToHistory", false));
   }, [editor, layout, pageSpec]);
+  // One card per scene, refreshed with each page layout.
+  const cards = useMemo(() => (editor ? listScenes(linesOf(editor.state.doc), layout?.pageOf) : []), [editor, layout]);
+  // Which top-level element the cursor is in, to mark the scene being written.
+  const cursorIndex = useEditorState({
+    editor,
+    selector: ({ editor: e }) => e?.state.selection.$from.index(0) ?? 0,
+  });
+  const currentScene = sceneAt(cards, cursorIndex ?? 0);
+
+  // Scene numbers in the margins, when the project shows them. Not an undo step.
+  useEffect(() => {
+    if (!editor) return;
+    const numbers = new Map(sceneNumbers === "off" ? [] : cards.map((c) => [c.id, c.number] as const));
+    editor.view.dispatch(editor.state.tr.setMeta(sceneNumbersKey, numbers).setMeta("addToHistory", false));
+  }, [editor, cards, sceneNumbers]);
+
+  /** Puts the cursor at the start of a scene and brings it into view. */
+  const goToScene = useCallback(
+    (card: SceneCard) => {
+      if (!editor) return;
+      let at: number | null = null;
+      editor.state.doc.forEach((node, pos) => {
+        if (at === null && node.attrs.id === card.id) at = pos;
+      });
+      if (at === null) return;
+      editor.chain().focus().setTextSelection(at + 1).run();
+      const dom = editor.view.nodeDOM(at);
+      if (dom instanceof HTMLElement) dom.scrollIntoView({ block: "center" });
+    },
+    [editor],
+  );
+
   // The id of the element the cursor is in, to say which page it is on.
   const cursorId = useEditorState({
     editor,
@@ -108,7 +150,10 @@ export function ScriptEditor({
     <div>
       {toolbarTarget ? createPortal(<ElementToolbar editor={editor} />, toolbarTarget) : null}
       {statusTarget ? createPortal(status, statusTarget) : null}
-      <div className="sp-desk">
+      {scenesTarget
+        ? createPortal(<SceneCards cards={cards} currentId={currentScene?.id ?? null} onPick={goToScene} />, scenesTarget)
+        : null}
+      <div className={`sp-desk sp-numbers-${sceneNumbers}`}>
         <EditorContent editor={editor} />
         <AutocompleteMenu editor={editor} />
       </div>
