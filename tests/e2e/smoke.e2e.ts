@@ -9,7 +9,7 @@ test("the app loads and shows the product name", async ({ page }) => {
 test("nothing is fetched from the internet, fonts included", async ({ page }) => {
   const external: string[] = [];
   page.on("request", (request) => {
-    if (new URL(request.url()).hostname !== "localhost") external.push(request.url());
+    if (!["localhost", "127.0.0.1"].includes(new URL(request.url()).hostname)) external.push(request.url());
   });
   await page.goto("/");
   await page.waitForLoadState("networkidle");
