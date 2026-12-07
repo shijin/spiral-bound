@@ -9,6 +9,8 @@ import { ElementToolbar } from "./ElementToolbar";
 import { UniqueIds } from "./ids/UniqueIds";
 import { splitLineBreaks } from "./paste/splitLineBreaks";
 import { SmartInput } from "./smart/SmartInput";
+import { Autocomplete } from "./autocomplete/Autocomplete";
+import { AutocompleteMenu } from "./autocomplete/AutocompleteMenu";
 import "./editor.css";
 
 type Props = {
@@ -23,7 +25,7 @@ export function ScriptEditor({ initialElements }: Props) {
   const [content] = useState(() => toEditorDoc(initialElements));
 
   const editor = useEditor({
-    extensions: [...screenplaySchemaExtensions, ScreenplayKeys, SmartInput, UniqueIds, UndoRedo],
+    extensions: [...screenplaySchemaExtensions, ScreenplayKeys, SmartInput, Autocomplete, UniqueIds, UndoRedo],
     content,
     editorProps: {
       transformPastedHTML: splitLineBreaks,
@@ -40,6 +42,7 @@ export function ScriptEditor({ initialElements }: Props) {
       <ElementToolbar editor={editor} />
       <div className="sp-desk">
         <EditorContent editor={editor} />
+        <AutocompleteMenu editor={editor} />
       </div>
     </div>
   );
