@@ -23,10 +23,17 @@ export type RecentProject = {
   openedAt: string;
 };
 
+export type StoredFileHandle = {
+  projectId: string;
+  handle: FileSystemFileHandle;
+  name: string;
+};
+
 export type SpiralDatabase = Dexie & {
   workingCopies: EntityTable<WorkingCopy, "projectId">;
   journal: EntityTable<JournalEntry, "seq">;
   recentProjects: EntityTable<RecentProject, "projectId">;
+  fileHandles: EntityTable<StoredFileHandle, "projectId">;
 };
 
 // A fixed name, not the product name: renaming the product must never orphan
@@ -35,12 +42,16 @@ export const DATABASE_NAME = "spiral-bound";
 
 export function openDatabase(name: string = DATABASE_NAME): SpiralDatabase {
   const db = new Dexie(name) as SpiralDatabase;
-  // Version numbers only go up. A schema change adds version(2) below this
-  // with an upgrade function. Existing versions are never edited.
+  // Version numbers only go up. A schema change adds a new version below the
+  // last one. Existing versions are never edited, because students' browsers
+  // already hold data in those shapes.
   db.version(1).stores({
     workingCopies: "projectId",
     journal: "++seq, projectId",
     recentProjects: "projectId, openedAt",
+  });
+  db.version(2).stores({
+    fileHandles: "projectId",
   });
   return db;
 }

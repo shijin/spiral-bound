@@ -9,7 +9,7 @@ export const JOURNAL_LIMIT = 20;
 
 // Browser storage can fail (full disk, private browsing, a cleared site), and
 // that must reach the UI as a value it handles, never as an unhandled crash.
-async function attempt<T>(action: () => Promise<T>): Promise<Result<T, StorageError>> {
+export async function attempt<T>(action: () => Promise<T>): Promise<Result<T, StorageError>> {
   try {
     return ok(await action());
   } catch (error) {
