@@ -6,6 +6,12 @@ import { ELEMENT_TYPES, type ElementType } from "../../core/model/screenplay";
 // The editor's document is a flat list of screenplay elements, mirroring
 // screenplay.json. There is deliberately no generic paragraph node: every
 // line of a script must have a screenplay type, so nothing untyped can exist.
+// Ordinary block tags from other apps. See the action node's parse rules.
+export const PLAIN_BLOCK_TAGS = [
+  "p", "div", "li", "blockquote", "pre",
+  "h1", "h2", "h3", "h4", "h5", "h6",
+];
+
 export const ScreenplayDocument = Document.extend({
   content: "element+",
 });
@@ -43,7 +49,16 @@ function elementNode(type: ElementType) {
     },
 
     parseHTML() {
-      return [{ tag: `p[data-type="${type}"]` }];
+      const own = [{ tag: `p[data-type="${type}"]` }];
+      if (type !== "action") return own;
+      // Text pasted from Word, Google Docs, web pages or plain text has no
+      // screenplay types. It all lands as action, which the writer can then
+      // change with Tab or the element bar. Low priority, so our own copied
+      // elements above still keep their types.
+      return [
+        ...own,
+        ...PLAIN_BLOCK_TAGS.map((tag) => ({ tag, priority: 10 })),
+      ];
     },
 
     renderHTML({ HTMLAttributes }) {

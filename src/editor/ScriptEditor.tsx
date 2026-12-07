@@ -7,6 +7,7 @@ import { toEditorDoc } from "./convert/convert";
 import { ScreenplayKeys } from "./keys/ScreenplayKeys";
 import { ElementToolbar } from "./ElementToolbar";
 import { UniqueIds } from "./ids/UniqueIds";
+import { splitLineBreaks } from "./paste/splitLineBreaks";
 import "./editor.css";
 
 type Props = {
@@ -24,6 +25,7 @@ export function ScriptEditor({ initialElements }: Props) {
     extensions: [...screenplaySchemaExtensions, ScreenplayKeys, UniqueIds, UndoRedo],
     content,
     editorProps: {
+      transformPastedHTML: splitLineBreaks,
       attributes: {
         class: "sp-page",
         spellcheck: "true",
