@@ -5,6 +5,7 @@ import type { ScreenplayElement } from "../core/model/screenplay";
 import { screenplaySchemaExtensions } from "./schema/nodes";
 import { toEditorDoc } from "./convert/convert";
 import { ScreenplayKeys } from "./keys/ScreenplayKeys";
+import { ElementToolbar } from "./ElementToolbar";
 import "./editor.css";
 
 type Props = {
@@ -31,8 +32,11 @@ export function ScriptEditor({ initialElements }: Props) {
   });
 
   return (
-    <div className="sp-desk">
-      <EditorContent editor={editor} />
+    <div>
+      <ElementToolbar editor={editor} />
+      <div className="sp-desk">
+        <EditorContent editor={editor} />
+      </div>
     </div>
   );
 }

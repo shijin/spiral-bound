@@ -3,7 +3,7 @@ import { getSchema } from "@tiptap/core";
 import { EditorState, TextSelection, type Command } from "@tiptap/pm/state";
 import type { ElementType } from "../../core/model/screenplay";
 import { screenplaySchemaExtensions } from "../schema/nodes";
-import { enterElement, setElementType } from "./commands";
+import { addOrSetElement, enterElement, setElementType } from "./commands";
 import { NEXT_ON_TAB } from "./flow";
 
 const schema = getSchema(screenplaySchemaExtensions);
@@ -92,5 +92,18 @@ describe("Tab", () => {
     const s = run(state, setElementType((t) => NEXT_ON_TAB[t]));
     expect(s.doc.firstChild?.type.name).toBe("action");
     expect(s.doc.firstChild?.attrs).toEqual({ id: "s1" });
+  });
+});
+
+describe("toolbar add", () => {
+  it("turns an empty line into the chosen element", () => {
+    const s = run(stateOf([["action", "a1", ""]], 0, 0), addOrSetElement("sceneHeading"));
+    expect(lines(s)).toEqual([{ type: "sceneHeading", id: "a1", text: "" }]);
+  });
+
+  it("adds the chosen element below a line with text and moves there", () => {
+    const s = run(stateOf([["action", "a1", "Rain."], ["action", "a2", "Wind."]], 0, 2), addOrSetElement("character"));
+    expect(lines(s).map((x) => x.type)).toEqual(["action", "character", "action"]);
+    expect(s.selection.$from.parent.type.name).toBe("character");
   });
 });

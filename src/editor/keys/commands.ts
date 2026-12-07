@@ -71,3 +71,28 @@ export const enterElement: Command = (state, dispatch) => {
   dispatch?.(tr.scrollIntoView());
   return true;
 };
+
+/**
+ * Toolbar action. On an empty line, turn that line into `target`. On a line
+ * with text, add a new `target` element below it and move the cursor there,
+ * so clicking "Character" after an action line starts a new cue.
+ */
+export function addOrSetElement(target: ElementType): Command {
+  return (state, dispatch) => {
+    const { $from } = state.selection;
+    const node = $from.parent;
+    if (!isElementType(node.type.name)) return false;
+    if (node.content.size === 0) {
+      return setElementType(() => target)(state, dispatch);
+    }
+    const type = state.schema.nodes[target];
+    if (!type) return false;
+    if (dispatch) {
+      const after = $from.after();
+      const tr = state.tr.insert(after, type.create({ id: newId() }));
+      tr.setSelection(TextSelection.create(tr.doc, after + 1));
+      dispatch(tr.scrollIntoView());
+    }
+    return true;
+  };
+}
