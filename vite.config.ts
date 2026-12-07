@@ -5,6 +5,9 @@ import { VitePWA } from "vite-plugin-pwa";
 import { PRODUCT_NAME } from "./src/config/product.ts";
 
 export default defineConfig({
+  // GitHub Pages serves the app from /<repo-name>/, not from the site root.
+  // The deploy workflow sets BASE_PATH. Locally it stays "/".
+  base: process.env.BASE_PATH ?? "/",
   plugins: [
     react(),
     tailwindcss(),
