@@ -1,0 +1,10 @@
+# Line endings are fixed to LF so test fixtures and file checksums produce
+# identical bytes on Windows, macOS and Linux.
+* text=auto eol=lf
+
+# Never touch these: changing a single byte would corrupt them.
+*.spiral binary
+*.ttf binary
+*.woff2 binary
+*.pdf binary
+*.png binary
