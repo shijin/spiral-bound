@@ -1,0 +1,70 @@
+import { Node, mergeAttributes } from "@tiptap/core";
+import Document from "@tiptap/extension-document";
+import Text from "@tiptap/extension-text";
+import { ELEMENT_TYPES, type ElementType } from "../../core/model/screenplay";
+
+// The editor's document is a flat list of screenplay elements, mirroring
+// screenplay.json. There is deliberately no generic paragraph node: every
+// line of a script must have a screenplay type, so nothing untyped can exist.
+export const ScreenplayDocument = Document.extend({
+  content: "element+",
+});
+
+// Every element keeps the stable id from the file. Scene analyses, flags and
+// mentor comments point at these ids, so the editor must carry them through
+// every edit instead of making new ones.
+function elementNode(type: ElementType) {
+  return Node.create({
+    name: type,
+    group: "element",
+    content: "text*",
+    marks: "_",
+    defining: true,
+
+    addAttributes() {
+      const attrs: Record<string, object> = {
+        id: {
+          default: null,
+          parseHTML: (el: HTMLElement) => el.getAttribute("data-id"),
+          renderHTML: (a: { id: string | null }) =>
+            a.id ? { "data-id": a.id } : {},
+        },
+      };
+      // Only scene headings can carry a locked scene number such as "12A".
+      if (type === "sceneHeading") {
+        attrs.sceneNumber = {
+          default: null,
+          parseHTML: (el: HTMLElement) => el.getAttribute("data-scene-number"),
+          renderHTML: (a: { sceneNumber: string | null }) =>
+            a.sceneNumber ? { "data-scene-number": a.sceneNumber } : {},
+        };
+      }
+      return attrs;
+    },
+
+    parseHTML() {
+      return [{ tag: `p[data-type="${type}"]` }];
+    },
+
+    renderHTML({ HTMLAttributes }) {
+      return [
+        "p",
+        mergeAttributes(HTMLAttributes, {
+          "data-type": type,
+          class: `sp-el sp-${type}`,
+        }),
+        0,
+      ];
+    },
+  });
+}
+
+export const elementNodes = ELEMENT_TYPES.map(elementNode);
+
+// Everything the editor needs to know the shape of a script. Behaviour
+// (Tab, Enter, undo) is added by separate extensions in later steps.
+export const screenplaySchemaExtensions = [
+  ScreenplayDocument,
+  Text,
+  ...elementNodes,
+];
