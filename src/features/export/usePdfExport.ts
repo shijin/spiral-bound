@@ -1,10 +1,13 @@
 import { useCallback, useRef, useState } from "react";
 import type { ProjectContents } from "../../core/format/write";
-import { downloadFile } from "../../platform/files/files";
-import { suggestedFileName } from "../project/fileActions";
+import { saveExportedFile } from "../../platform/files/files";
+import { fileErrorMessage, suggestedFileName } from "../project/fileActions";
+
+const PDF_TYPE = { description: "PDF document", mime: "application/pdf", extension: ".pdf" };
 import { makePdf } from "./exportPdf";
 
-// Export PDF: makes the PDF of the script as it is right now and downloads it.
+// Export PDF: makes the PDF of the script as it is right now, then asks
+// where to save it (Chrome and Edge) or downloads it (other browsers).
 export function usePdfExport(snapshot: () => ProjectContents | null) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -18,8 +21,9 @@ export function usePdfExport(snapshot: () => ProjectContents | null) {
     setError(null);
     try {
       const result = await makePdf(contents);
-      if (result.ok) downloadFile(result.value, `${suggestedFileName(contents)}.pdf`, "application/pdf");
-      else setError(`The PDF could not be made: ${result.error}`);
+      if (!result.ok) return setError(`The PDF could not be made: ${result.error}`);
+      const saved = await saveExportedFile(result.value, `${suggestedFileName(contents)}.pdf`, PDF_TYPE);
+      if (!saved.ok) setError(fileErrorMessage(saved.error));
     } finally {
       running.current = false;
       setBusy(false);

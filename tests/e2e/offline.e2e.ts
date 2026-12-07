@@ -9,5 +9,6 @@ test("keeps working offline after the first visit", async ({ page, context, brow
   });
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole("heading", { name: `${PRODUCT_NAME} tokens` })).toBeVisible();
+  await expect(page.getByRole("heading", { name: PRODUCT_NAME, exact: true })).toBeVisible();
+  await expect(page.locator(".sp-page").first()).toBeVisible();
 });

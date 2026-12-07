@@ -11,7 +11,7 @@ import { useProject } from "./features/project/useProject";
 import { TitlePageEditor } from "./features/titlePage/TitlePageEditor";
 import { DraftsPanel } from "./features/drafts/DraftsPanel";
 import { MyStories } from "./features/stories/MyStories";
-import { TokenPreview } from "./ui/TokenPreview";
+import { ThemeToggle } from "./ui/ThemeToggle";
 
 // Temporary. Add ?long to the address to open the feature-length speed test
 // script with the speed readout. The real app screens replace this later.
@@ -43,7 +43,7 @@ export default function App() {
   };
 
   return (
-    <main>
+    <main className="min-h-screen bg-bg text-text-primary">
       <header className="flex items-center gap-4 p-4">
         <h1 className="text-h2">{PRODUCT_NAME}</h1>
         <nav className="flex gap-1" aria-label="Views">
@@ -62,8 +62,9 @@ export default function App() {
         </nav>
         <FileMenu file={project.file} onCommand={onFileCommand} />
         <ExportPdfButton busy={pdf.busy} onExport={() => void pdf.exportPdf()} />
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-3">
           <SaveStatus save={project.save} />
+          <ThemeToggle />
         </div>
       </header>
 
@@ -108,7 +109,6 @@ export default function App() {
       ) : null}
 
       {isSpeedTest ? <KeystrokeMeter elementCount={contents.screenplay.elements.length} /> : null}
-      {isSpeedTest ? null : <TokenPreview />}
     </main>
   );
 }

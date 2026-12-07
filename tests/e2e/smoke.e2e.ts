@@ -3,7 +3,7 @@ import { PRODUCT_NAME } from "../../src/config/product";
 
 test("the app loads and shows the product name", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: `${PRODUCT_NAME} tokens` })).toBeVisible();
+  await expect(page.getByRole("heading", { name: PRODUCT_NAME, exact: true })).toBeVisible();
 });
 
 test("nothing is fetched from the internet, fonts included", async ({ page }) => {

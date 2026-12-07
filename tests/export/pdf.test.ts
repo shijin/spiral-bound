@@ -16,6 +16,9 @@ import { createLayoutEngine } from "../../src/workers/layoutEngine";
 const bytesOf = (file: string) => new Uint8Array(readFileSync(new URL(`../../public/fonts/${file}`, import.meta.url)));
 const fonts: PdfFonts = {
   latin: bytesOf("CourierPrime-Regular.ttf"),
+  latinBold: bytesOf("CourierPrime-Bold.ttf"),
+  latinItalic: bytesOf("CourierPrime-Italic.ttf"),
+  latinBoldItalic: bytesOf("CourierPrime-BoldItalic.ttf"),
   malayalam: bytesOf("NotoSansMalayalam-Regular.ttf"),
   tamil: bytesOf("NotoSansTamil-Regular.ttf"),
   devanagari: bytesOf("NotoSansDevanagari-Regular.ttf"),
@@ -40,10 +43,12 @@ beforeAll(async () => {
     tamil: shaping(fonts.tamil),
     devanagari: shaping(fonts.devanagari),
   });
-  pages = run({ id: 1, elements: makeLongScript(), spec: "us-letter", showMoreContinued: true, sceneNumbers: false }).pages;
+  const elements = makeLongScript();
+  pages = run({ id: 1, elements, spec: "us-letter", showMoreContinued: true, sceneNumbers: false }).pages;
   pdfBytes = await renderPdf(
     {
       pages,
+      elements,
       layout: PAGE_LAYOUTS["us-letter"],
       titlePage: { title: "Speed test", credit: "Written by", authors: ["A. Student"] },
       sceneNumbers: "off",
@@ -100,5 +105,29 @@ describe("PDF export", () => {
     const raw = new TextDecoder("latin1").decode(pdfBytes);
     expect(raw).toMatch(/CourierPrime/);
     expect(raw).toMatch(/NotoSansMalayalam/);
+  });
+
+  it("prints bold and italic in Courier's own bold and italic faces", async () => {
+    const elements = [
+      { id: "a", type: "action" as const, content: [{ text: "She " }, { text: "never", marks: ["bold" as const] }, { text: " looks back." }] },
+    ];
+    const one = createLayoutEngine(null)({ id: 2, elements, spec: "us-letter", showMoreContinued: true, sceneNumbers: false });
+    const styled = await renderPdf(
+      {
+        pages: one.pages,
+        elements,
+        layout: PAGE_LAYOUTS["us-letter"],
+        titlePage: { authors: [] },
+        sceneNumbers: "off",
+        title: "x",
+        createdAt: "2026-12-07T09:00:00.000Z",
+      },
+      fonts,
+    );
+    const raw = new TextDecoder("latin1").decode(styled);
+    expect(raw).toMatch(/CourierPrime-Bold/);
+    expect(raw).not.toMatch(/CourierPrime-Italic/);
+    // The plain script above uses no bold at all.
+    expect(new TextDecoder("latin1").decode(pdfBytes)).not.toMatch(/CourierPrime-Bold/);
   });
 });

@@ -4,17 +4,26 @@ import type { Page, PageLine } from "../../core/layout/paginate";
 import { CHARS_PER_INCH, FONT_SIZE_PT, LINES_PER_INCH, type PageLayout } from "../../core/layout/pageSpec";
 import { wrapText } from "../../core/layout/wrap";
 import type { SceneNumberMode } from "../../core/model/project";
-import type { TitlePage } from "../../core/model/screenplay";
+import type { Mark, ScreenplayElement, TitlePage } from "../../core/model/screenplay";
+import { makeLineStyler } from "./styledLines";
 
 // Draws the pages the layout engine made onto PDF pages. Nothing here
 // decides where a page breaks: the screen and the PDF share one engine, so
 // they always have the same pages. This only turns lines into ink.
 
 /** The font files, as bytes. Courier for Latin text, Noto for the Indian scripts. */
-export type PdfFonts = Record<Script, Uint8Array>;
+export type PdfFonts = Record<Script, Uint8Array> & {
+  latinBold: Uint8Array;
+  latinItalic: Uint8Array;
+  latinBoldItalic: Uint8Array;
+};
+
+type FontName = Script | "latinBold" | "latinItalic" | "latinBoldItalic";
 
 export type PdfInput = {
   pages: readonly Page[];
+  /** The script the pages were made from, for its bold, italic and underline. */
+  elements: readonly ScreenplayElement[];
   layout: PageLayout;
   titlePage: TitlePage;
   sceneNumbers: SceneNumberMode;
@@ -53,11 +62,13 @@ export function renderPdf(input: PdfInput, fonts: PdfFonts): Promise<Uint8Array>
       ModDate: new Date(input.createdAt),
     },
   });
-  for (const script of Object.keys(fonts) as Script[]) doc.registerFont(script, fonts[script]);
+  // Only fonts actually used end up in the file, and only the letters used.
+  for (const name of Object.keys(fonts) as FontName[]) doc.registerFont(name, fonts[name]);
 
   const done = collect(doc);
   if (input.titlePage.title?.trim()) drawTitlePage(doc, input);
-  for (const page of input.pages) drawPage(doc, page, input);
+  const style = makeLineStyler(input.elements, input.layout);
+  for (const page of input.pages) drawPage(doc, page, input, style);
   if (input.pages.length === 0 && !input.titlePage.title?.trim()) doc.addPage();
   doc.end();
   return done;
@@ -85,14 +96,26 @@ const leftPt = (input: PdfInput) => input.layout.margins.leftIn * PT_PER_INCH;
 const rightPt = (input: PdfInput) => leftPt(input) + 60 * COLUMN_PT;
 const baselineOf = (input: PdfInput, y: number) => input.layout.margins.topIn * PT_PER_INCH + y * LINE_PT + BASELINE_PT;
 
-/** Draws text that may mix Latin and Indian scripts, each run in its own font. */
-function drawRuns(doc: Doc, text: string, x: number, baseline: number): void {
+/** Courier has bold and italic faces. The Noto fonts are kept regular. */
+function fontFor(script: Script, marks: readonly Mark[]): FontName {
+  if (script !== "latin") return script;
+  const bold = marks.includes("bold");
+  const italic = marks.includes("italic");
+  return bold && italic ? "latinBoldItalic" : bold ? "latinBold" : italic ? "latinItalic" : "latin";
+}
+
+/** Draws text that may mix Latin and Indian scripts, each run in its own font. Returns where it ended. */
+function drawRuns(doc: Doc, text: string, x: number, baseline: number, marks: readonly Mark[] = []): number {
   let at = x;
   for (const run of splitScripts(text)) {
-    doc.font(run.script).fontSize(FONT_SIZE_PT);
+    doc.font(fontFor(run.script, marks)).fontSize(FONT_SIZE_PT);
     doc.text(run.text, at, baseline, { baseline: "alphabetic", lineBreak: false });
     at += widthOf(doc, run.script, run.text);
   }
+  if (marks.includes("underline") && at > x) {
+    doc.moveTo(x, baseline + 2).lineTo(at, baseline + 2).lineWidth(0.6).stroke();
+  }
+  return at;
 }
 
 // Latin text is set on the Courier grid, one column per character, the same
@@ -107,11 +130,11 @@ function textWidth(doc: Doc, text: string): number {
   return splitScripts(text).reduce((sum, run) => sum + widthOf(doc, run.script, run.text), 0);
 }
 
-function drawLine(doc: Doc, line: PageLine, input: PdfInput): void {
+function drawLine(doc: Doc, line: PageLine, input: PdfInput, style: LineStyler): void {
   const baseline = baselineOf(input, line.y);
   const start = leftPt(input) + line.indent * COLUMN_PT;
-  const x = line.align === "right" ? start + line.width * COLUMN_PT - textWidth(doc, line.text) : start;
-  drawRuns(doc, line.text, x, baseline);
+  let x = line.align === "right" ? start + line.width * COLUMN_PT - textWidth(doc, line.text) : start;
+  for (const segment of style(line)) x = drawRuns(doc, segment.text, x, baseline, segment.marks);
 
   if (line.sceneNumber && input.sceneNumbers !== "off") {
     const label = line.sceneNumber;
@@ -121,14 +144,16 @@ function drawLine(doc: Doc, line: PageLine, input: PdfInput): void {
   }
 }
 
-function drawPage(doc: Doc, page: Page, input: PdfInput): void {
+type LineStyler = ReturnType<typeof makeLineStyler>;
+
+function drawPage(doc: Doc, page: Page, input: PdfInput, style: LineStyler): void {
   doc.addPage();
   // Page numbers start on page 2, top right, half an inch from the top.
   if (page.number >= 2) {
     const label = `${page.number}.`;
     drawRuns(doc, label, rightPt(input) - textWidth(doc, label), PT_PER_INCH / 2 + BASELINE_PT);
   }
-  for (const line of page.lines) drawLine(doc, line, input);
+  for (const line of page.lines) drawLine(doc, line, input, style);
 }
 
 // The same arrangement as the title page preview: title, credit and authors

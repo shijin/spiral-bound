@@ -91,6 +91,38 @@ export async function openProjectFile(): Promise<Result<{ bytes: Uint8Array; tar
   }
 }
 
+export type ExportOutcome = "saved" | "downloaded";
+
+/**
+ * Saves an exported file such as a PDF. Chrome and Edge ask where to put
+ * it; other browsers download it.
+ */
+export async function saveExportedFile(
+  bytes: Uint8Array,
+  name: string,
+  type: { description: string; mime: string; extension: string },
+): Promise<Result<ExportOutcome, SaveError>> {
+  const data = new Uint8Array(bytes);
+  if (!window.showSaveFilePicker) {
+    downloadFile(data, name, type.mime);
+    return ok("downloaded");
+  }
+  try {
+    const handle = await window.showSaveFilePicker({
+      suggestedName: name,
+      types: [{ description: type.description, accept: { [type.mime]: [type.extension] } }],
+    });
+    const writable = await handle.createWritable();
+    await writable.write(data);
+    await writable.close();
+    return ok("saved");
+  } catch (error) {
+    if (errorName(error) === "AbortError") return err({ kind: "cancelled" });
+    if (errorName(error) === "NotAllowedError") return err({ kind: "permission-denied" });
+    return err({ kind: "write-failed", message: messageOf(error) });
+  }
+}
+
 function downloadBytes(data: Uint8Array<ArrayBuffer>, name: string): void {
   downloadFile(data, name, FILE_MIME_TYPE);
 }

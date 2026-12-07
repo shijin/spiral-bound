@@ -35,13 +35,16 @@ async function fontBytes(file: string): Promise<Uint8Array> {
 }
 
 async function loadFonts(): Promise<PdfFonts> {
-  const [latin, malayalam, tamil, devanagari] = await Promise.all([
+  const [latin, latinBold, latinItalic, latinBoldItalic, malayalam, tamil, devanagari] = await Promise.all([
     fontBytes("CourierPrime-Regular.ttf"),
+    fontBytes("CourierPrime-Bold.ttf"),
+    fontBytes("CourierPrime-Italic.ttf"),
+    fontBytes("CourierPrime-BoldItalic.ttf"),
     fontBytes("NotoSansMalayalam-Regular.ttf"),
     fontBytes("NotoSansTamil-Regular.ttf"),
     fontBytes("NotoSansDevanagari-Regular.ttf"),
   ]);
-  return { latin, malayalam, tamil, devanagari };
+  return { latin, latinBold, latinItalic, latinBoldItalic, malayalam, tamil, devanagari };
 }
 
 const shaping = (bytes: Uint8Array) => fontkit.create(bytes) as ShapingFont;
@@ -67,6 +70,7 @@ scope.onmessage = async (e) => {
     const drawn = await renderPdf(
       {
         pages,
+        elements: req.elements,
         layout: PAGE_LAYOUTS[req.spec],
         titlePage: req.titlePage,
         sceneNumbers: req.sceneNumbers,
