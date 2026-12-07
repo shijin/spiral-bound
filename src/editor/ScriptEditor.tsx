@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { UndoRedo } from "@tiptap/extensions";
+import type { PageSpecId } from "../core/layout/pageSpec";
 import type { ScreenplayElement } from "../core/model/screenplay";
+import { useLayout } from "./layout/useLayout";
 import { screenplaySchemaExtensions } from "./schema/nodes";
 import { toEditorDoc } from "./convert/convert";
 import { ScreenplayKeys } from "./keys/ScreenplayKeys";
@@ -15,11 +17,12 @@ import "./editor.css";
 
 type Props = {
   initialElements: readonly ScreenplayElement[];
+  pageSpec?: PageSpecId;
 };
 
 // The writing surface. Enter and Tab move between elements; saving
 // arrives in a later step.
-export function ScriptEditor({ initialElements }: Props) {
+export function ScriptEditor({ initialElements, pageSpec = "us-letter" }: Props) {
   // Converted once on first render. After that the editor owns the text,
   // so later prop changes are ignored on purpose.
   const [content] = useState(() => toEditorDoc(initialElements));
@@ -37,9 +40,18 @@ export function ScriptEditor({ initialElements }: Props) {
     },
   });
 
+  const layout = useLayout(editor, { spec: pageSpec, showMoreContinued: true, sceneNumbers: false });
+  // The id of the element the cursor is in, to say which page it is on.
+  const cursorId = useEditorState({
+    editor,
+    selector: ({ editor: e }) => (e?.state.selection.$from.parent.attrs.id as string | null | undefined) ?? null,
+  });
+  const page = cursorId ? layout?.pageOf.get(cursorId) : undefined;
+  const pageLabel = layout ? `Page ${page ?? 1} of ${layout.pages.length}` : "";
+
   return (
     <div>
-      <ElementToolbar editor={editor} />
+      <ElementToolbar editor={editor} pageLabel={pageLabel} />
       <div className="sp-desk">
         <EditorContent editor={editor} />
         <AutocompleteMenu editor={editor} />

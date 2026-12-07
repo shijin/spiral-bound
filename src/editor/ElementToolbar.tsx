@@ -24,12 +24,16 @@ const HINTS: Record<ElementType, string> = {
   shot: "A specific camera shot",
 };
 
-type Props = { editor: Editor | null };
+type Props = {
+  editor: Editor | null;
+  /** Such as "Page 3 of 120". Empty until the first layout is ready. */
+  pageLabel?: string;
+};
 
 // The bar above the page. It shows which element the cursor is in, and
 // clicking a button adds that element, for writers who prefer the mouse
 // to Tab and Enter.
-export function ElementToolbar({ editor }: Props) {
+export function ElementToolbar({ editor, pageLabel }: Props) {
   const [helpOpen, setHelpOpen] = useState(false);
   const current = useEditorState({
     editor,
@@ -69,6 +73,9 @@ export function ElementToolbar({ editor }: Props) {
           </button>
         );
       })}
+      <span aria-live="polite" className="ml-4 self-center text-caption text-text-secondary tabular-nums">
+        {pageLabel ?? ""}
+      </span>
       <button
         type="button"
         aria-expanded={helpOpen}
