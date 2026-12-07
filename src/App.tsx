@@ -10,13 +10,14 @@ import { RestoredBanner, SaveStatus } from "./features/project/SaveStatus";
 import { useProject } from "./features/project/useProject";
 import { TitlePageEditor } from "./features/titlePage/TitlePageEditor";
 import { DraftsPanel } from "./features/drafts/DraftsPanel";
+import { MyStories } from "./features/stories/MyStories";
 import { TokenPreview } from "./ui/TokenPreview";
 
 // Temporary. Add ?long to the address to open the feature-length speed test
 // script with the speed readout. The real app screens replace this later.
 const isSpeedTest = new URLSearchParams(window.location.search).has("long");
 
-type View = "script" | "title" | "drafts";
+type View = "stories" | "script" | "title" | "drafts";
 
 const tabClass = (active: boolean) =>
   "rounded-md px-3 py-1.5 text-label " +
@@ -37,7 +38,7 @@ export default function App() {
   const { contents, restoredFrom, openCount } = project.state;
 
   const onFileCommand = (command: "save" | "save-as" | "open") => {
-    if (command === "open") void project.openFile();
+    if (command === "open") void project.openFile().then(() => setView("script"));
     else void project.saveToFile(command);
   };
 
@@ -46,6 +47,9 @@ export default function App() {
       <header className="flex items-center gap-4 p-4">
         <h1 className="text-h2">{PRODUCT_NAME}</h1>
         <nav className="flex gap-1" aria-label="Views">
+          <button type="button" className={tabClass(view === "stories")} onClick={() => setView("stories")}>
+            My Stories
+          </button>
           <button type="button" className={tabClass(view === "script")} onClick={() => setView("script")}>
             Script
           </button>
@@ -80,6 +84,16 @@ export default function App() {
         />
       </div>
       {view === "title" ? <TitlePageEditor value={project.titlePage} onChange={project.setTitlePage} /> : null}
+      {view === "stories" ? (
+        <MyStories
+          currentProjectId={contents.project.id}
+          busy={project.file.busy}
+          loadRecent={project.recentProjects}
+          onCreate={(title, pageSpec) => void project.createProject({ title, pageSpec }).then(() => setView("script"))}
+          onOpenRecent={(id) => void project.openStored(id).then(() => setView("script"))}
+          onOpenFile={() => onFileCommand("open")}
+        />
+      ) : null}
       {view === "drafts" ? (
         <DraftsPanel
           revisions={project.revisions}

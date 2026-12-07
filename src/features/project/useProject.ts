@@ -3,7 +3,7 @@ import type { AppInfo, ProjectContents } from "../../core/format/write";
 import type { ScreenplayElement, TitlePage } from "../../core/model/screenplay";
 import { chooseSaveTarget, openProjectFile, writeToTarget, type FileTarget } from "../../platform/files/files";
 import { recallFileTarget } from "../../platform/files/handles";
-import { openDatabase } from "../../platform/storage/db";
+import { openDatabase, type RecentProject, type WorkingCopy } from "../../platform/storage/db";
 import { requestPersistentStorage } from "../../platform/storage/persist";
 import {
   hasUnsavedChanges,
@@ -22,6 +22,7 @@ import {
 } from "../../core/revisions/revisions";
 import type { Screenplay } from "../../core/model/screenplay";
 import { Autosaver } from "./autosaver";
+import { makeNewProject, type NewProjectOptions } from "./newProject";
 import {
   THIS_APP,
   fileErrorMessage,
@@ -35,6 +36,33 @@ import {
 // works, brings it back after a crash, and saves to and opens real files.
 
 const db = openDatabase();
+
+type StoredProject = {
+  contents: ProjectContents;
+  /** Null for a project not yet stored in this browser. */
+  copy: WorkingCopy | null;
+  target: FileTarget | null;
+};
+
+type StoredLookup = { found: StoredProject } | { found: null; error: string | null };
+
+async function readStoredProject(projectId: string): Promise<StoredLookup> {
+  const loaded = await loadWorkingCopy(db, projectId);
+  if (!loaded.ok) return { found: null, error: loaded.error.message };
+  const copy = loaded.value;
+  if (!copy) return { found: null, error: null };
+  const recalled = await recallFileTarget(db, projectId);
+  return { found: { contents: copy.contents, copy, target: recalled.ok ? recalled.value : null } };
+}
+
+/** The title shown in My Stories: the title page's, if it has one. */
+function displayTitle(contents: ProjectContents): string {
+  return contents.screenplay.titlePage.title?.trim() || contents.project.title || "Untitled";
+}
+
+function rememberRecent(contents: ProjectContents, now = new Date().toISOString()) {
+  return touchRecentProject(db, { projectId: contents.project.id, title: displayTitle(contents) }, now);
+}
 
 export type SaveState =
   | { kind: "idle" }
@@ -127,42 +155,50 @@ export function useProject({ makeNew, reopenLast }: Options) {
     }));
   }, []);
 
+  /** Puts a stored project on screen, with its file and save state. */
+  const showStored = useCallback(
+    (stored: StoredProject, showRestoredBanner: boolean) => {
+      const { contents, copy } = stored;
+      target.current = stored.target;
+      createdBy.current = THIS_APP;
+      setFile({
+        name: stored.target?.name ?? null,
+        savedAt: copy?.savedToFileAt ?? null,
+        changed: copy ? hasUnsavedChanges(copy) : false,
+        busy: false,
+      });
+      setSave({ kind: "idle" });
+      show(contents, showRestoredBanner && copy && hasUnsavedChanges(copy) ? copy.updatedAt : null);
+    },
+    [show],
+  );
+
   // Load once: the last project if asked, its saved working copy if there is one, otherwise a new project.
   const [makeNewOnce] = useState(() => makeNew);
+  const remembersRecent = useRef(reopenLast);
   useEffect(() => {
     let cancelled = false;
     void requestPersistentStorage();
     const fresh = makeNewOnce();
     void (async () => {
-      let projectId = fresh.project.id;
+      let lookup: StoredLookup = { found: null, error: null };
       if (reopenLast) {
         const recent = await listRecentProjects(db, 1);
-        if (recent.ok && recent.value[0]) projectId = recent.value[0].projectId;
+        const lastId = recent.ok ? recent.value[0]?.projectId : undefined;
+        if (lastId) lookup = await readStoredProject(lastId);
       }
-      let result = await loadWorkingCopy(db, projectId);
-      if (result.ok && !result.value && projectId !== fresh.project.id) {
-        projectId = fresh.project.id;
-        result = await loadWorkingCopy(db, projectId);
-      }
-      const recalled = await recallFileTarget(db, projectId);
+      if (!lookup.found) lookup = await readStoredProject(fresh.project.id);
+      const chosen: StoredProject = lookup.found ?? { contents: fresh, copy: null, target: null };
       if (cancelled) return;
-      const copy = result.ok ? result.value : null;
-      const contents = copy?.contents ?? fresh;
-      target.current = recalled.ok ? recalled.value : null;
-      setFile({
-        name: target.current?.name ?? null,
-        savedAt: copy?.savedToFileAt ?? null,
-        changed: copy ? hasUnsavedChanges(copy) : false,
-        busy: false,
-      });
-      show(contents, copy && hasUnsavedChanges(copy) ? copy.updatedAt : null);
-      if (!result.ok) setSave({ kind: "failed", message: result.error.message });
-      if (reopenLast) void touchRecentProject(db, { projectId, title: contents.project.title }, new Date().toISOString());
+      showStored(chosen, true);
+      if (!lookup.found && lookup.error) setSave({ kind: "failed", message: lookup.error });
+      // A brand new project joins My Stories once something is written in it.
+      if (reopenLast && lookup.found) void rememberRecent(chosen.contents);
     })();
     return () => {
       cancelled = true;
     };
-  }, [makeNewOnce, reopenLast, show]);
+  }, [makeNewOnce, reopenLast, showStored]);
 
   // The autosaver, and saving straight away when the tab is hidden or closed.
   useEffect(() => {
@@ -178,6 +214,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
       }
       const result = await saveWorkingCopy(db, contents, now);
       setSave(result.ok ? { kind: "saved", at: now } : { kind: "failed", message: result.error.message });
+      if (result.ok && remembersRecent.current) void rememberRecent(contents, now);
     });
     saver.current = autosaver;
 
@@ -261,7 +298,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
         setNotice(null);
         setFile({ name: chosen.name, savedAt: now, changed: false, busy: true });
         setSave({ kind: "saved", at: now });
-        void touchRecentProject(db, { projectId: result.value.project.id, title: result.value.project.title }, now);
+        void rememberRecent(result.value, now);
       }),
     [current, runExclusive],
   );
@@ -283,7 +320,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
         setFile({ name: picked.value.target.name, savedAt: now, changed: false, busy: true });
         setSave({ kind: "idle" });
         show(contents, null);
-        void touchRecentProject(db, { projectId: contents.project.id, title: contents.project.title }, now);
+        void rememberRecent(contents, now);
         const problems = opened.value.problems.join(" ");
         const storeProblem = stored.ok ? "" : fileErrorMessage(stored.error);
         setNotice([problems, storeProblem].filter(Boolean).join(" ") || null);
@@ -292,6 +329,42 @@ export function useProject({ makeNew, reopenLast }: Options) {
   );
 
   const dismissNotice = useCallback(() => setNotice(null), []);
+
+  /** Opens another project kept in this browser, for My Stories. */
+  const openStored = useCallback(
+    (projectId: string) =>
+      runExclusive(async () => {
+        // The current project is stored before another one replaces it.
+        await saver.current?.flush();
+        const lookup = await readStoredProject(projectId);
+        if (!lookup.found) return setNotice("That script is no longer stored in this browser. Open its file instead.");
+        showStored(lookup.found, false);
+        setNotice(null);
+        void rememberRecent(lookup.found.contents);
+      }),
+    [runExclusive, showStored],
+  );
+
+  /** Starts a new, empty script and opens it. */
+  const createProject = useCallback(
+    (options: NewProjectOptions) =>
+      runExclusive(async () => {
+        await saver.current?.flush();
+        const now = new Date().toISOString();
+        const contents = makeNewProject(options, now);
+        const stored = await saveWorkingCopy(db, contents, now);
+        if (!stored.ok) return setNotice(`The new script could not be stored in this browser: ${stored.error.message}`);
+        showStored({ contents, copy: null, target: null }, false);
+        setNotice(null);
+        void rememberRecent(contents, now);
+      }),
+    [runExclusive, showStored],
+  );
+
+  const recentProjects = useCallback(async (): Promise<RecentProject[]> => {
+    const recent = await listRecentProjects(db);
+    return recent.ok ? recent.value : [];
+  }, []);
 
   /** Keeps the script as it is now as a draft with a name. */
   const saveNamedDraft = useCallback(
@@ -352,6 +425,9 @@ export function useProject({ makeNew, reopenLast }: Options) {
     renameDraft,
     draftScreenplay,
     restoreDraft,
+    openStored,
+    createProject,
+    recentProjects,
     /** The project as it is right now, including unsaved typing. */
     snapshot: current,
   };
