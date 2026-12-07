@@ -1,6 +1,9 @@
 import { Node, mergeAttributes } from "@tiptap/core";
 import Document from "@tiptap/extension-document";
 import Text from "@tiptap/extension-text";
+import Bold from "@tiptap/extension-bold";
+import Italic from "@tiptap/extension-italic";
+import Underline from "@tiptap/extension-underline";
 import { ELEMENT_TYPES, type ElementType } from "../../core/model/screenplay";
 
 // The editor's document is a flat list of screenplay elements, mirroring
@@ -76,10 +79,16 @@ function elementNode(type: ElementType) {
 
 export const elementNodes = ELEMENT_TYPES.map(elementNode);
 
-// Everything the editor needs to know the shape of a script. Behaviour
-// (Tab, Enter, undo) is added by separate extensions in later steps.
+// Everything the editor needs to know the shape of a script, including
+// which text styles exist. Behaviour (Tab, Enter, undo) lives in separate
+// extensions.
 export const screenplaySchemaExtensions = [
   ScreenplayDocument,
   Text,
   ...elementNodes,
+  // The three marks the file format allows. Their names match MARKS in
+  // the core model. They also bring Ctrl+B, Ctrl+I and Ctrl+U.
+  Bold,
+  Italic,
+  Underline,
 ];
