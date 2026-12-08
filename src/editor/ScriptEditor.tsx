@@ -18,7 +18,8 @@ import { splitLineBreaks } from "./paste/splitLineBreaks";
 import { SmartInput } from "./smart/SmartInput";
 import { Autocomplete } from "./autocomplete/Autocomplete";
 import { AutocompleteMenu } from "./autocomplete/AutocompleteMenu";
-import { SceneCards } from "./scenes/SceneCards";
+import { SceneCards, type SceneMetaChange } from "./scenes/SceneCards";
+import { planSceneMove, type SceneMeta } from "./scenes/sceneMeta";
 import { linesOf, listScenes, sceneAt, type SceneCard } from "./scenes/sceneList";
 import { SceneNumbers, sceneNumbersKey } from "./scenes/SceneNumbers";
 import "./editor.css";
@@ -43,6 +44,10 @@ type Props = {
   sceneNumbers?: SceneNumberMode;
   /** Shows the script without letting it be changed, for example while another tab has it open. */
   readOnly?: boolean;
+  /** Synopsis and colour for each scene card, by heading id. */
+  sceneMeta?: ReadonlyMap<string, SceneMeta>;
+  onSceneMetaChange?: (sceneId: string, change: SceneMetaChange) => void;
+  onSceneNumbersChange?: (mode: SceneNumberMode) => void;
 };
 
 const WORDS = /\S+/g;
@@ -59,6 +64,9 @@ export function ScriptEditor({
   scenesTarget = null,
   sceneNumbers = "off",
   readOnly = false,
+  sceneMeta,
+  onSceneMetaChange,
+  onSceneNumbersChange,
 }: Props) {
   // Converted once on first render. After that the editor owns the text,
   // so later prop changes are ignored on purpose.
@@ -132,6 +140,36 @@ export function ScriptEditor({
     [editor],
   );
 
+  /** Moves a whole scene, heading and all, in front of another. One undo step. */
+  const moveScene = useCallback(
+    (sceneId: string, beforeId: string | null) => {
+      if (!editor || readOnly) return;
+      const { doc } = editor.state;
+      const lines: { id: string; type: string }[] = [];
+      const starts: number[] = [];
+      doc.forEach((node, pos) => {
+        lines.push({ id: String(node.attrs.id ?? ""), type: node.type.name });
+        starts.push(pos);
+      });
+      starts.push(doc.content.size);
+      const plan = planSceneMove(lines, sceneId, beforeId);
+      if (!plan) return;
+      const from = starts[plan.from]!;
+      const to = starts[plan.to]!;
+      const at = starts[plan.before]!;
+      const moved = doc.slice(from, to).content;
+      const tr = editor.state.tr.delete(from, to);
+      const landing = tr.mapping.map(at);
+      tr.insert(landing, moved);
+      editor.view.dispatch(tr);
+      // The cursor follows the scene, so its card stays marked.
+      editor.chain().focus().setTextSelection(landing + 1).run();
+      const dom = editor.view.nodeDOM(landing);
+      if (dom instanceof HTMLElement) dom.scrollIntoView({ block: "center" });
+    },
+    [editor, readOnly],
+  );
+
   // The id of the element the cursor is in, to say which page it is on.
   const cursorId = useEditorState({
     editor,
@@ -159,7 +197,20 @@ export function ScriptEditor({
       {toolbarTarget ? createPortal(<ElementToolbar editor={editor} readOnly={readOnly} />, toolbarTarget) : null}
       {statusTarget ? createPortal(status, statusTarget) : null}
       {scenesTarget
-        ? createPortal(<SceneCards cards={cards} currentId={currentScene?.id ?? null} onPick={goToScene} />, scenesTarget)
+        ? createPortal(
+            <SceneCards
+              cards={cards}
+              currentId={currentScene?.id ?? null}
+              onPick={goToScene}
+              meta={sceneMeta}
+              onMetaChange={onSceneMetaChange}
+              onMove={moveScene}
+              sceneNumbers={sceneNumbers}
+              onSceneNumbersChange={onSceneNumbersChange}
+              readOnly={readOnly}
+            />,
+            scenesTarget,
+          )
         : null}
       <div className={`sp-desk sp-numbers-${sceneNumbers}`}>
         <EditorContent editor={editor} />

@@ -3,7 +3,8 @@ import { expect, test } from "@playwright/test";
 test("scene cards list the scenes and jump to one when clicked", async ({ page }) => {
   await page.goto("/");
   const scenes = page.getByRole("navigation", { name: "Scenes" });
-  const cards = scenes.getByRole("button");
+  // The main button of each card; each card also has a small Edit button.
+  const cards = scenes.locator("[data-testid=scene-card] > button:first-of-type");
   await expect(cards).toHaveCount(2);
   await expect(cards.nth(0)).toContainText("EXT. FORT KOCHI JETTY - NIGHT");
   await expect(cards.nth(1)).toContainText("INT. FERRY - CONTINUOUS");

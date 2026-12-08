@@ -109,6 +109,9 @@ export default function App() {
                 statusTarget={view === "script" ? statusSlot : null}
                 scenesTarget={scenesSlot}
                 sceneNumbers={contents.project.settings.sceneNumbers}
+                sceneMeta={project.sceneMeta}
+                onSceneMetaChange={project.setSceneMeta}
+                onSceneNumbersChange={project.setSceneNumbers}
               />
             </div>
             {view === "characters" ? (

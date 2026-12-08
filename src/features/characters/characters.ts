@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readCollection, writeCollection } from "../../core/format/collection";
 import { cueName } from "../../editor/autocomplete/suggest";
 import { newId, type Id } from "../../core/model/ids";
 import { elementText, type ScreenplayElement } from "../../core/model/screenplay";
@@ -89,7 +90,6 @@ const characterSchema = z.looseObject({
   createdAt: z.string(),
   updatedAt: z.string(),
 });
-const collectionSchema = z.looseObject({ items: z.array(z.unknown()) });
 
 export type CharacterRead = {
   readonly characters: Character[];
@@ -99,18 +99,8 @@ export type CharacterRead = {
 
 /** Reads the profiles kept in a project. A missing entry means none yet. */
 export function readCharacters(entries: ReadonlyMap<string, unknown>): CharacterRead {
-  const raw = entries.get(CHARACTERS_ENTRY);
-  if (raw === undefined) return { characters: [], unreadable: [] };
-  const collection = collectionSchema.safeParse(raw);
-  if (!collection.success) return { characters: [], unreadable: [raw] };
-  const characters: Character[] = [];
-  const unreadable: unknown[] = [];
-  for (const item of collection.data.items) {
-    const parsed = characterSchema.safeParse(item);
-    if (parsed.success) characters.push(parsed.data);
-    else unreadable.push(item);
-  }
-  return { characters, unreadable };
+  const { items, unreadable } = readCollection(entries, CHARACTERS_ENTRY, characterSchema);
+  return { characters: items, unreadable };
 }
 
 /** A copy of the entries with the profiles replaced. Unreadable items stay. */
@@ -118,17 +108,7 @@ export function writeCharacters(
   entries: ReadonlyMap<string, unknown>,
   characters: readonly Character[],
 ): Map<string, unknown> {
-  const { unreadable } = readCharacters(entries);
-  const next = new Map(entries);
-  const existing = entries.get(CHARACTERS_ENTRY);
-  // A whole entry we cannot read is moved aside rather than overwritten.
-  if (existing !== undefined && !collectionSchema.safeParse(existing).success) {
-    next.set("recovered/characters-unreadable.json", existing);
-    next.set(CHARACTERS_ENTRY, { items: [...characters] });
-    return next;
-  }
-  next.set(CHARACTERS_ENTRY, { items: [...characters, ...unreadable] });
-  return next;
+  return writeCollection(entries, CHARACTERS_ENTRY, characterSchema, characters);
 }
 
 /** The key that matches a profile to cues: "Meera (V.O.)" and "MEERA" agree. */

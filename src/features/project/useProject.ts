@@ -27,6 +27,8 @@ import { readFountain } from "../import/fountain";
 import { makeImportedProject, makeNewProject, type NewProjectOptions } from "./newProject";
 import { lockProject } from "../../platform/locks/projectLock";
 import { readCharacters, writeCharacters, type Character } from "../characters/characters";
+import { changeSceneMeta, readSceneMeta, writeSceneMeta, type CardColor, type SceneMeta } from "../../editor/scenes/sceneMeta";
+import type { SceneNumberMode } from "../../core/model/project";
 import {
   THIS_APP,
   browserHasNewerWork,
@@ -122,6 +124,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
   const [titlePage, setTitlePageState] = useState<TitlePage>({ authors: [] });
   const [revisions, setRevisions] = useState<Revision[]>([]);
   const [characters, setCharactersState] = useState<Character[]>([]);
+  const [sceneMeta, setSceneMetaState] = useState<ReadonlyMap<string, SceneMeta>>(new Map());
 
   // The latest pieces, read only when a save actually happens.
   const base = useRef<ProjectContents | null>(null);
@@ -210,6 +213,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setTitlePageState(contents.screenplay.titlePage);
     setRevisions(listRevisions(contents));
     setCharactersState(readCharacters(contents.otherEntries).characters);
+    setSceneMetaState(readSceneMeta(contents.otherEntries));
     setState((s) => ({
       status: "ready",
       contents,
@@ -329,6 +333,32 @@ export function useProject({ makeNew, reopenLast }: Options) {
       if (readOnlyRef.current || !start) return;
       base.current = { ...start, otherEntries: writeCharacters(start.otherEntries, next) };
       setCharactersState(next);
+      markChanged();
+    },
+    [markChanged],
+  );
+
+  /** Changes a scene card's synopsis or colour. */
+  const setSceneMeta = useCallback(
+    (sceneId: string, change: { synopsis?: string; color?: CardColor | null }) => {
+      const start = base.current;
+      if (readOnlyRef.current || !start) return;
+      const next = changeSceneMeta(readSceneMeta(start.otherEntries), sceneId, change);
+      base.current = { ...start, otherEntries: writeSceneMeta(start.otherEntries, next) };
+      setSceneMetaState(next);
+      markChanged();
+    },
+    [markChanged],
+  );
+
+  /** Where scene numbers show: not at all, the left margin, or both margins. Also used by the PDF. */
+  const setSceneNumbers = useCallback(
+    (mode: SceneNumberMode) => {
+      const start = base.current;
+      if (readOnlyRef.current || !start) return;
+      const project = { ...start.project, settings: { ...start.project.settings, sceneNumbers: mode } };
+      base.current = { ...start, project };
+      setState((s) => (s.status === "ready" ? { ...s, contents: { ...s.contents, project } } : s));
       markChanged();
     },
     [markChanged],
@@ -549,6 +579,9 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setTitlePage,
     characters,
     setCharacters,
+    sceneMeta,
+    setSceneMeta,
+    setSceneNumbers,
     onDocChange,
     dismissRestored,
     dismissNotice,

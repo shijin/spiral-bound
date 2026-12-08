@@ -77,7 +77,7 @@ describe("reading and writing profiles", () => {
   it("moves a damaged entry aside instead of overwriting it", () => {
     const entries = new Map<string, unknown>([[CHARACTERS_ENTRY, "not a collection"]]);
     const written = writeCharacters(entries, [makeCharacter("Meera", NOW)]);
-    expect(written.get("recovered/characters-unreadable.json")).toBe("not a collection");
+    expect(written.get("recovered/story-characters-json-unreadable.json")).toBe("not a collection");
     expect(readCharacters(written).characters).toHaveLength(1);
   });
 });

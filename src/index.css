@@ -50,6 +50,15 @@
   --color-scene-ext: #7fb77e;
   --color-scene-other: #b39ddb;
 
+  /* Colours a writer can give a scene card. Same in both themes, since the card panel is always dark. */
+  --color-card-red: #e06c75;
+  --color-card-orange: #e39b5b;
+  --color-card-yellow: #e5c07b;
+  --color-card-green: #8cc084;
+  --color-card-blue: #6fa8dc;
+  --color-card-purple: #b39ddb;
+  --color-card-pink: #e48fb6;
+
   --text-h1: 1.75rem;
   --text-h1--line-height: 2.25rem;
   --text-h1--font-weight: 600;
