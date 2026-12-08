@@ -54,6 +54,8 @@ type Props = {
   onSequencesChange?: (next: Sequence[]) => void;
   /** A tent peg name to show on a scene's card, by heading id. */
   pegBadges?: ReadonlyMap<string, string>;
+  /** Which Scene Lab sections are started, by heading id, for dots on the cards. */
+  labProgress?: ReadonlyMap<string, readonly boolean[]>;
   /** Hears about the scenes, their pages and where the cursor is, for the Structure view. */
   onOutline?: (outline: ScriptOutline) => void;
   /** Asks the editor to go to a scene. The count lets the same scene be asked for twice. */
@@ -64,6 +66,8 @@ export type ScriptOutline = {
   readonly cards: readonly SceneCard[];
   readonly totalPages: number;
   readonly currentPage: number;
+  /** The scene the cursor is in. */
+  readonly currentSceneId: string | null;
 };
 
 const WORDS = /\S+/g;
@@ -87,6 +91,7 @@ export function ScriptEditor({
   onSequencesChange,
   pegBadges,
   onOutline,
+  labProgress,
   jumpTo = null,
 }: Props) {
   // Converted once on first render. After that the editor owns the text,
@@ -137,6 +142,7 @@ export function ScriptEditor({
     selector: ({ editor: e }) => e?.state.selection.$from.index(0) ?? 0,
   });
   const currentScene = sceneAt(cards, cursorIndex ?? 0);
+  const currentSceneId = currentScene?.id ?? null;
 
   // Scene numbers in the margins, when the project shows them. Not an undo step.
   useEffect(() => {
@@ -211,8 +217,8 @@ export function ScriptEditor({
   }, [onOutline]);
   const totalPages = layout?.pages.length ?? 0;
   useEffect(() => {
-    onOutlineRef.current?.({ cards, totalPages, currentPage: page ?? 1 });
-  }, [cards, totalPages, page]);
+    onOutlineRef.current?.({ cards, totalPages, currentPage: page ?? 1, currentSceneId });
+  }, [cards, totalPages, page, currentSceneId]);
 
   // A request from elsewhere in the app, such as a pinned tent peg, to show a scene.
   useEffect(() => {
@@ -251,6 +257,7 @@ export function ScriptEditor({
               sequences={sequences}
               onSequencesChange={onSequencesChange}
               badges={pegBadges}
+              progress={labProgress}
             />,
             scenesTarget,
           )

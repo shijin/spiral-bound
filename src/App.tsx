@@ -3,6 +3,10 @@ import { PRODUCT_NAME } from "./config/product";
 import { PAGE_LAYOUTS } from "./core/layout/pageSpec";
 import { ScriptEditor, type ScriptOutline } from "./editor/ScriptEditor";
 import { StructurePanel } from "./features/structure/StructurePanel";
+import { SceneLabPanel } from "./features/sceneLab/SceneLabPanel";
+import { sceneProgress } from "./features/sceneLab/sceneLab";
+import { LabIcon } from "./ui/icons";
+import { Tip } from "./ui/Tip";
 import { ACT_NAMES, actAt, actBands, percentAt, pinnedPercents, timelinePositions } from "./features/structure/tentPegs";
 import { KeystrokeMeter } from "./features/dev/KeystrokeMeter";
 import { CharactersPanel } from "./features/characters/CharactersPanel";
@@ -31,6 +35,7 @@ import { usePresence } from "./ui/usePresence";
 // Temporary. Add ?long to the address to open the feature-length speed test
 // script with the speed readout. The real app screens replace this later.
 const isSpeedTest = new URLSearchParams(window.location.search).has("long");
+const LAB_OPEN_KEY = "spiral-bound:scene-lab-open";
 
 export default function App() {
   const project = useProject({
@@ -55,6 +60,14 @@ export default function App() {
   const [pageArea, setPageArea] = useState<HTMLElement | null>(null);
   const toolbarX = useCentreOver(bar, pageArea, toolbarSlot, barLeft, barRight);
   const glossaryPanel = usePresence(glossaryOpen);
+  // The Scene Lab beside the page. Remembered, as writers tend to keep it open or closed.
+  const [labOpen, setLabOpen] = useState(() => localStorage.getItem(LAB_OPEN_KEY) === "1");
+  const toggleLab = () =>
+    setLabOpen((was) => {
+      localStorage.setItem(LAB_OPEN_KEY, was ? "0" : "1");
+      return !was;
+    });
+  const labPanel = usePresence(labOpen && view === "script");
   // The scenes and pages as the editor last laid them out, for the Structure view.
   const [outline, setOutline] = useState<ScriptOutline | null>(null);
   const [jumpTo, setJumpTo] = useState<{ sceneId: string; count: number } | null>(null);
@@ -93,6 +106,11 @@ export default function App() {
         })()
       : null;
 
+  const hasTerm = (term: string) => (glossary.glossary ? findTerm(glossary.glossary.terms, term) !== null : false);
+  const labProgress = new Map([...project.sceneLab].map(([id, entry]) => [id, sceneProgress(entry.answers).started] as const));
+  const labScene = outline?.cards.find((c) => c.id === outline.currentSceneId) ?? null;
+  const labAnswers = labScene ? (project.sceneLab.get(labScene.id)?.answers ?? {}) : {};
+
   const onFileCommand = (command: "save" | "save-as" | "open") => {
     if (command === "open") void project.openFile().then(() => setView("script"));
     else void project.saveToFile(command);
@@ -126,6 +144,24 @@ export default function App() {
             style={{ left: toolbarX ?? "50%" }}
           />
           <div ref={setBarRight} className="flex items-center gap-1.5">
+            {view === "script" ? (
+              <button
+                type="button"
+                aria-label="Scene Lab"
+                aria-pressed={labOpen}
+                onClick={toggleLab}
+                className={
+                  "group/tip relative mr-1 flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-label font-semibold transition-colors " +
+                  (labOpen
+                    ? "border-accent bg-accent-subtle text-accent"
+                    : "border-border-subtle text-text-secondary hover:border-border-strong hover:text-text-primary")
+                }
+              >
+                <LabIcon />
+                <span className="hidden xl:inline">Scene Lab</span>
+                <Tip label="Think about this scene" align="end" />
+              </button>
+            ) : null}
             <FileMenu file={project.file} onCommand={onFileCommand} />
             <ExportPdfButton
               busy={pdf.busy}
@@ -167,6 +203,7 @@ export default function App() {
                 sequences={project.sequences}
                 onSequencesChange={project.setSequences}
                 pegBadges={pegBadges}
+                labProgress={labProgress}
                 onOutline={setOutline}
                 jumpTo={jumpTo}
               />
@@ -250,6 +287,18 @@ export default function App() {
             </div>
             {isSpeedTest ? <KeystrokeMeter elementCount={contents.screenplay.elements.length} /> : null}
           </main>
+          {labPanel.mounted ? (
+            <SceneLabPanel
+              leaving={labPanel.leaving}
+              scene={labScene}
+              answers={labAnswers}
+              readOnly={project.readOnly}
+              onChange={project.changeLabAnswer}
+              onClose={toggleLab}
+              onOpenGlossary={showTerm}
+              hasTerm={hasTerm}
+            />
+          ) : null}
           {glossaryPanel.mounted ? (
             <GlossaryPanel
               leaving={glossaryPanel.leaving}
@@ -265,6 +314,11 @@ export default function App() {
         <footer className="flex h-8 shrink-0 items-center gap-5 border-t border-border-subtle bg-bg px-4 text-caption text-text-secondary">
           <div ref={setStatusSlot} className="flex items-center gap-5" />
           {actLabel && view === "script" ? <span data-testid="act-status">{actLabel}</span> : null}
+          {labScene && view === "script" ? (
+            <span>
+              Scene Lab: {sceneProgress(labAnswers).count} of {sceneProgress(labAnswers).total}
+            </span>
+          ) : null}
           <FileStatus file={project.file} />
           <SaveStatus save={project.save} />
           <span className="ml-auto hidden lg:inline">Tab: next element · Enter: new line · Alt+1 to 7: element</span>

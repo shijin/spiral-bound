@@ -1,0 +1,177 @@
+import { z } from "zod";
+import { readCollection, writeCollection } from "../../core/format/collection";
+
+// The Scene Lab: questions the writer answers about a scene. The app never
+// answers them, never judges the answers and never asks for any of them.
+// Kept in story/scene-lab.json, one item per scene, keyed by the scene
+// heading's element id. A deleted scene's answers stay in the file.
+//
+// The questions are data, so a section or field can be added without
+// touching the panel. Answers are stored by field key, and a key the app no
+// longer asks about is kept as it was.
+
+export const SCENE_LAB_ENTRY = "story/scene-lab.json";
+
+export type LabChoice = { readonly value: string; readonly label: string };
+
+export type LabField =
+  | { readonly key: string; readonly kind: "text"; readonly label: string; readonly hint?: string }
+  | { readonly key: string; readonly kind: "choice"; readonly label: string; readonly options: readonly LabChoice[] }
+  /** A value the scene opens or closes on, with a plus or minus charge. */
+  | { readonly key: string; readonly kind: "charge"; readonly label: string; readonly hint?: string };
+
+export type LabSection = {
+  readonly id: string;
+  readonly title: string;
+  /** One plain line under the title. */
+  readonly intro?: string;
+  /** Glossary terms that explain this section, the first one found is linked. */
+  readonly terms: readonly string[];
+  readonly fields: readonly LabField[];
+};
+
+const CLEAR: readonly LabChoice[] = [
+  { value: "yes", label: "Yes" },
+  { value: "partly", label: "Partly" },
+  { value: "no", label: "Not yet" },
+];
+
+/** The letter on a section's badge comes from its place in the list. */
+export function sectionLetter(index: number): string {
+  return String.fromCharCode(65 + index);
+}
+
+export const LAB_SECTIONS: readonly LabSection[] = [
+  {
+    id: "acr",
+    title: "Action · Conflict · Reversal",
+    intro: "Not every scene needs all three.",
+    terms: ["ACR", "Action", "Reversal"],
+    fields: [
+      { key: "acr.action", kind: "text", label: "Action", hint: "What is the character trying to do?" },
+      { key: "acr.conflict", kind: "text", label: "Conflict", hint: "What pushes back?" },
+      { key: "acr.reversal", kind: "text", label: "Reversal", hint: "What turns, and what new question opens?" },
+    ],
+  },
+  {
+    id: "want",
+    title: "Scene want",
+    terms: ["Want", "Why Now?!"],
+    fields: [
+      { key: "want.who", kind: "text", label: "Whose want drives this scene?" },
+      { key: "want.what", kind: "text", label: "What do they want here?" },
+      { key: "want.why", kind: "text", label: "Why do they want it?" },
+      { key: "want.whyNow", kind: "text", label: "Why now?" },
+      { key: "want.blocker", kind: "text", label: "What stands in the way?" },
+      { key: "want.clear", kind: "choice", label: "Will the audience understand the want?", options: CLEAR },
+      { key: "want.pursued", kind: "choice", label: "Is it actively pursued?", options: CLEAR },
+    ],
+  },
+  {
+    id: "conflict",
+    title: "Conflict or bickering?",
+    terms: ["Conflict", "Increments Of Conflict"],
+    fields: [
+      { key: "conflict.cares", kind: "text", label: "Why does the audience care?" },
+      { key: "conflict.stakes", kind: "text", label: "What is at stake?" },
+      { key: "conflict.sides", kind: "text", label: "Can we understand both sides?" },
+      { key: "conflict.relationship", kind: "text", label: "How does the relationship change?" },
+    ],
+  },
+  {
+    id: "elle",
+    title: "Enter late, leave early",
+    terms: ["ELLE"],
+    fields: [
+      { key: "elle.enter", kind: "text", label: "Where do we come in?", hint: "Could we come in later?" },
+      { key: "elle.leave", kind: "text", label: "Where do we leave?", hint: "Could we leave sooner?" },
+      {
+        key: "elle.aftermath",
+        kind: "text",
+        label: "Is there feeling that needs room to land?",
+        hint: "Moments worth keeping, even after the action ends",
+      },
+    ],
+  },
+  {
+    id: "value",
+    title: "Scene value",
+    terms: ["High Value to Low value (vice versa)"],
+    fields: [
+      { key: "value.opens", kind: "charge", label: "Opens on", hint: "Trust, hope, safety…" },
+      { key: "value.closes", kind: "charge", label: "Closes on", hint: "Suspicion, despair…" },
+      { key: "value.expectation", kind: "text", label: "What did we expect, and what happened instead?" },
+      { key: "value.relationship", kind: "text", label: "Which relationship shifts?" },
+    ],
+  },
+];
+
+/** A charge field stores its words here and its sign under the same key plus this. */
+export const CHARGE_SUFFIX = ".charge";
+export type Charge = "+" | "-" | "";
+
+export type SceneLabEntry = {
+  /** The scene heading's element id. */
+  readonly id: string;
+  readonly answers: Readonly<Record<string, string>>;
+  readonly updatedAt?: string;
+};
+
+const entrySchema = z.looseObject({
+  id: z.string().min(1),
+  answers: z.record(z.string(), z.string()),
+  updatedAt: z.string().optional(),
+});
+
+export function readSceneLab(entries: ReadonlyMap<string, unknown>): Map<string, SceneLabEntry> {
+  const { items } = readCollection(entries, SCENE_LAB_ENTRY, entrySchema);
+  return new Map(items.map((item) => [item.id, item]));
+}
+
+export function writeSceneLab(
+  entries: ReadonlyMap<string, unknown>,
+  lab: ReadonlyMap<string, SceneLabEntry>,
+): Map<string, unknown> {
+  // Scenes with nothing written are left out, to keep the file small.
+  const kept = [...lab.values()].filter((e) => Object.keys(e.answers).length > 0);
+  return writeCollection(entries, SCENE_LAB_ENTRY, entrySchema, kept);
+}
+
+/** Sets one answer. An empty answer is removed. */
+export function changeAnswer(
+  lab: ReadonlyMap<string, SceneLabEntry>,
+  sceneId: string,
+  key: string,
+  value: string,
+  now: string,
+): Map<string, SceneLabEntry> {
+  const was = lab.get(sceneId)?.answers ?? {};
+  const answers: Record<string, string> = { ...was };
+  if (value.trim() === "") delete answers[key];
+  else answers[key] = value;
+  const next = new Map(lab);
+  next.set(sceneId, { ...(lab.get(sceneId) ?? { id: sceneId }), answers, updatedAt: now });
+  return next;
+}
+
+function hasAnswer(answers: Readonly<Record<string, string>>, field: LabField): boolean {
+  if (answers[field.key]?.trim()) return true;
+  return field.kind === "charge" && Boolean(answers[field.key + CHARGE_SUFFIX]?.trim());
+}
+
+/** How many of a section's questions the writer has answered. */
+export function sectionProgress(
+  answers: Readonly<Record<string, string>>,
+  section: LabSection,
+): { answered: number; total: number } {
+  return { answered: section.fields.filter((f) => hasAnswer(answers, f)).length, total: section.fields.length };
+}
+
+/** Sections the writer has started on, of all the sections. Only a count, never a score. */
+export function sceneProgress(
+  answers: Readonly<Record<string, string>> | undefined,
+  sections: readonly LabSection[] = LAB_SECTIONS,
+): { started: readonly boolean[]; count: number; total: number } {
+  const started = sections.map((s) => (answers ? sectionProgress(answers, s).answered > 0 : false));
+  return { started, count: started.filter(Boolean).length, total: sections.length };
+}

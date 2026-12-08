@@ -34,6 +34,7 @@ import { changeSceneMeta, readSceneMeta, writeSceneMeta, type CardColor, type Sc
 import type { SceneNumberMode } from "../../core/model/project";
 import { readSequences, writeSequences, type Sequence } from "../../editor/scenes/sequences";
 import { changePegNote, readPegNotes, writePegNotes, type PegNote } from "../structure/tentPegs";
+import { changeAnswer, readSceneLab, writeSceneLab, type SceneLabEntry } from "../sceneLab/sceneLab";
 import { readNotes, writeNotes, type Note } from "../notebook/notes";
 import {
   THIS_APP,
@@ -141,6 +142,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
   const [characters, setCharactersState] = useState<Character[]>([]);
   const [sequences, setSequencesState] = useState<Sequence[]>([]);
   const [pegNotes, setPegNotesState] = useState<PegNote[]>([]);
+  const [sceneLab, setSceneLabState] = useState<ReadonlyMap<string, SceneLabEntry>>(new Map());
   const [notes, setNotesState] = useState<Note[]>([]);
   const [sceneMeta, setSceneMetaState] = useState<ReadonlyMap<string, SceneMeta>>(new Map());
 
@@ -232,6 +234,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setSceneMetaState(readSceneMeta(contents.otherEntries));
     setSequencesState(readSequences(contents.otherEntries));
     setPegNotesState(readPegNotes(contents.otherEntries));
+    setSceneLabState(readSceneLab(contents.otherEntries));
     setNotesState(readNotes(contents.otherEntries));
     setState((s) => ({
       status: "ready",
@@ -365,6 +368,19 @@ export function useProject({ makeNew, reopenLast }: Options) {
       const next = changeSceneMeta(readSceneMeta(start.otherEntries), sceneId, change);
       base.current = { ...start, otherEntries: writeSceneMeta(start.otherEntries, next) };
       setSceneMetaState(next);
+      markChanged();
+    },
+    [markChanged],
+  );
+
+  /** One of the writer's answers in the Scene Lab. An empty answer is removed. */
+  const changeLabAnswer = useCallback(
+    (sceneId: string, key: string, value: string) => {
+      const start = base.current;
+      if (readOnlyRef.current || !start) return;
+      const next = changeAnswer(readSceneLab(start.otherEntries), sceneId, key, value, new Date().toISOString());
+      base.current = { ...start, otherEntries: writeSceneLab(start.otherEntries, next) };
+      setSceneLabState(next);
       markChanged();
     },
     [markChanged],
@@ -703,6 +719,8 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setSequences,
     pegNotes,
     changePeg,
+    sceneLab,
+    changeLabAnswer,
     notes,
     setNotes,
     onDocChange,

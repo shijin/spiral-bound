@@ -22,6 +22,8 @@ type Props = {
   onSequencesChange?: (next: Sequence[]) => void;
   /** A small label for a card, such as the tent peg pinned to it, by heading id. */
   badges?: ReadonlyMap<string, string>;
+  /** Which Scene Lab sections the writer has started, by heading id. */
+  progress?: ReadonlyMap<string, readonly boolean[]>;
 };
 
 const PLACE_STRIPE: Record<SceneCard["place"], string> = {
@@ -66,6 +68,7 @@ export function SceneCards({
   sequences = [],
   onSequencesChange,
   badges,
+  progress,
 }: Props) {
   const current = useRef<HTMLButtonElement>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -176,6 +179,7 @@ export function SceneCards({
               {badges.get(card.id)}
             </span>
           ) : null}
+          {progress?.get(card.id)?.some(Boolean) ? <LabDots started={progress.get(card.id)!} /> : null}
         </button>
         {onMetaChange ? (
           <button
@@ -438,5 +442,20 @@ function SequenceEditor(props: {
         </button>
       </div>
     </div>
+  );
+}
+
+// How many Scene Lab sections the writer has started on. A count, never a score.
+function LabDots({ started }: { started: readonly boolean[] }) {
+  const count = started.filter(Boolean).length;
+  return (
+    <span data-testid="scene-lab-progress" className="mt-1 flex items-center gap-1 text-micro text-rail-muted">
+      {started.map((on, i) => (
+        <span key={i} aria-hidden="true" className={"size-1.5 rounded-full " + (on ? "bg-highlight" : "bg-rail-border")} />
+      ))}
+      <span className="ml-1">
+        {count} of {started.length}
+      </span>
+    </span>
   );
 }

@@ -138,6 +138,8 @@ test("Save As always asks where", async ({ page }) => {
   await page.locator(".sp-page > p").first().click();
   await page.keyboard.press("Control+s");
   await expect(page.getByTestId("file-status")).toContainText("Saved to");
+  // A save pressed while the first one is still finishing is ignored.
+  await expect(page.getByRole("button", { name: "Open" })).toBeEnabled();
   await page.keyboard.press("Control+Shift+s");
   await expect.poll(async () => (await dialogCounts(page)).save).toBe(2);
 });

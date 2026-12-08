@@ -1,0 +1,74 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// The demo project's fixed id, from src/features/project/devProject.ts.
+const DEMO_ID = "00000000-0000-4000-8000-00000000d3e0";
+
+// One entry of the demo project as stored in the browser, to wait for the save itself.
+function storedEntry(page: Page, path: string): Promise<string> {
+  return page.evaluate(
+    async ([id, entry]) => {
+      const open = indexedDB.open("spiral-bound");
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error);
+      });
+      try {
+        const get = db.transaction("workingCopies").objectStore("workingCopies").get(id!);
+        const row = await new Promise<{ contents?: { otherEntries?: Map<string, unknown> } } | undefined>(
+          (resolve, reject) => {
+            get.onsuccess = () => resolve(get.result as never);
+            get.onerror = () => reject(get.error);
+          },
+        );
+        return JSON.stringify(row?.contents?.otherEntries?.get(entry!) ?? null);
+      } finally {
+        db.close();
+      }
+    },
+    [DEMO_ID, path],
+  );
+}
+
+test("the Scene Lab follows the scene and keeps the writer's answers", async ({ page }) => {
+  await page.goto("/");
+  const cards = page.locator("[data-testid=scene-card] > button:first-of-type");
+  await expect(cards).toHaveCount(2);
+
+  // Opens beside the page on the scene the cursor is in.
+  await cards.nth(1).click();
+  await page.getByRole("button", { name: "Scene Lab", exact: true }).click();
+  const lab = page.getByRole("complementary", { name: "Scene Lab" });
+  await expect(lab.getByRole("heading", { name: "INT. FERRY - CONTINUOUS" })).toBeVisible();
+  await expect(lab.getByTestId("lab-progress")).toHaveText(/^0 of \d+ started$/);
+
+  // An answer counts the section as started, on the panel and on the card.
+  await lab.getByLabel("Action", { exact: true }).fill("Keep the bag away from Arjun");
+  await expect(lab.getByTestId("lab-progress")).toHaveText(/^1 of \d+ started$/);
+  await expect(cards.nth(1).getByTestId("scene-lab-progress")).toBeVisible();
+  await expect(cards.nth(0).getByTestId("scene-lab-progress")).toHaveCount(0);
+
+  // A section further down opens, and a charge is a toggle.
+  await lab.getByRole("button", { name: /^Scene value/ }).click();
+  await lab.getByRole("textbox", { name: "Opens on" }).fill("Trust");
+  await lab.getByRole("button", { name: "Positive: Opens on" }).click();
+  await expect(lab.getByRole("button", { name: "Positive: Opens on" })).toHaveAttribute("aria-pressed", "true");
+
+  // Another scene has its own, empty answers.
+  await cards.nth(0).click();
+  await expect(lab.getByRole("heading", { name: "EXT. FORT KOCHI JETTY - NIGHT" })).toBeVisible();
+  await expect(lab.getByLabel("Action", { exact: true })).toHaveValue("");
+
+  // Kept with the project, and the panel stays open after a reload.
+  await expect.poll(() => storedEntry(page, "story/scene-lab.json")).toContain("Keep the bag away from Arjun");
+  await page.reload();
+  await cards.nth(1).click();
+  await expect(lab.getByLabel("Action", { exact: true })).toHaveValue("Keep the bag away from Arjun");
+
+  // Closing hides it; it belongs to the script view only.
+  await lab.getByRole("button", { name: "Close Scene Lab" }).click();
+  await expect(lab).toBeHidden();
+  await page.getByRole("button", { name: "Scene Lab", exact: true }).click();
+  await expect(lab).toBeVisible();
+  await page.getByRole("button", { name: "Title page" }).click();
+  await expect(lab).toBeHidden();
+});
