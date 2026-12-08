@@ -104,3 +104,23 @@ export function renameRevision(contents: ProjectContents, revisionId: string, na
   );
   return { ...contents, revisionIndex: { ...contents.revisionIndex, revisions } };
 }
+
+/**
+ * Joins two versions of the revision history. An automatic checkpoint and a
+ * named draft can be taken at the same moment from the same starting point;
+ * each then holds only its own new revision, and keeping just one would lose
+ * the other. A revision in both takes the incoming copy, so a rename sticks.
+ */
+export function mergeRevisions(
+  current: Pick<ProjectContents, "revisionIndex" | "revisionSnapshots">,
+  incoming: Pick<ProjectContents, "revisionIndex" | "revisionSnapshots">,
+): Pick<ProjectContents, "revisionIndex" | "revisionSnapshots"> {
+  const byId = new Map<string, Revision>();
+  for (const r of current.revisionIndex.revisions) byId.set(r.id, r);
+  for (const r of incoming.revisionIndex.revisions) byId.set(r.id, r);
+  // Oldest first, as the file keeps them. The sort is stable, so equal times keep their order.
+  const revisions = [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const revisionSnapshots = new Map(current.revisionSnapshots);
+  for (const [id, snapshot] of incoming.revisionSnapshots) revisionSnapshots.set(id, snapshot);
+  return { revisionIndex: { ...incoming.revisionIndex, revisions }, revisionSnapshots };
+}

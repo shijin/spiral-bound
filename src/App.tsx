@@ -8,6 +8,9 @@ import { castFromScript } from "./features/characters/characters";
 import { GlossaryPanel, type TermRequest } from "./features/glossary/GlossaryPanel";
 import { findTerm } from "./features/glossary/glossary";
 import { useGlossary } from "./features/glossary/useGlossary";
+import { NotebookPanel } from "./features/notebook/NotebookPanel";
+import { elementText } from "./core/model/screenplay";
+import { listScenes } from "./editor/scenes/sceneList";
 import { DraftsPanel } from "./features/drafts/DraftsPanel";
 import { ExportPdfButton } from "./features/export/ExportPdfButton";
 import { usePdfExport } from "./features/export/usePdfExport";
@@ -129,6 +132,25 @@ export default function App() {
                     setTermRequest((r) => ({ term: found?.term ?? term, count: (r?.count ?? 0) + 1 }));
                     setGlossaryOpen(true);
                   },
+                }}
+              />
+            ) : null}
+            {view === "notes" ? (
+              <NotebookPanel
+                notes={project.notes}
+                readOnly={project.readOnly}
+                onChange={project.setNotes}
+                targets={{
+                  characters: project.characters.map((c) => ({ id: c.id, name: c.name })),
+                  sequences: project.sequences.map((s) => ({ id: s.id, name: s.name })),
+                  scenes: listScenes(
+                    (project.snapshot()?.screenplay.elements ?? []).map((e) => ({
+                      id: e.id,
+                      type: e.type,
+                      sceneNumber: e.sceneNumber ?? null,
+                      text: elementText(e),
+                    })),
+                  ).map((card) => ({ id: card.id, label: `${card.number}. ${card.heading}` })),
                 }}
               />
             ) : null}

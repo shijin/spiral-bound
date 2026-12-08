@@ -16,6 +16,7 @@ import {
   addCheckpoint,
   dueForAutoCheckpoint,
   listRevisions,
+  mergeRevisions,
   renameRevision,
   restoreRevision,
   type Revision,
@@ -30,6 +31,7 @@ import { readCharacters, writeCharacters, type Character } from "../characters/c
 import { changeSceneMeta, readSceneMeta, writeSceneMeta, type CardColor, type SceneMeta } from "../../editor/scenes/sceneMeta";
 import type { SceneNumberMode } from "../../core/model/project";
 import { readSequences, writeSequences, type Sequence } from "../../editor/scenes/sequences";
+import { readNotes, writeNotes, type Note } from "../notebook/notes";
 import {
   THIS_APP,
   browserHasNewerWork,
@@ -126,6 +128,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
   const [revisions, setRevisions] = useState<Revision[]>([]);
   const [characters, setCharactersState] = useState<Character[]>([]);
   const [sequences, setSequencesState] = useState<Sequence[]>([]);
+  const [notes, setNotesState] = useState<Note[]>([]);
   const [sceneMeta, setSceneMetaState] = useState<ReadonlyMap<string, SceneMeta>>(new Map());
 
   // The latest pieces, read only when a save actually happens.
@@ -199,11 +202,9 @@ export function useProject({ makeNew, reopenLast }: Options) {
   const keepRevisions = useCallback((withRevisions: ProjectContents) => {
     const start = base.current;
     if (!start) return;
-    base.current = {
-      ...start,
-      revisionIndex: withRevisions.revisionIndex,
-      revisionSnapshots: withRevisions.revisionSnapshots,
-    };
+    // Merged rather than replaced: an automatic checkpoint and a named draft
+    // can finish at the same moment, and neither may lose the other.
+    base.current = { ...start, ...mergeRevisions(start, withRevisions) };
     setRevisions(listRevisions(base.current));
   }, []);
 
@@ -217,6 +218,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setCharactersState(readCharacters(contents.otherEntries).characters);
     setSceneMetaState(readSceneMeta(contents.otherEntries));
     setSequencesState(readSequences(contents.otherEntries));
+    setNotesState(readNotes(contents.otherEntries));
     setState((s) => ({
       status: "ready",
       contents,
@@ -361,6 +363,18 @@ export function useProject({ makeNew, reopenLast }: Options) {
       if (readOnlyRef.current || !start) return;
       base.current = { ...start, otherEntries: writeSequences(start.otherEntries, next) };
       setSequencesState(next);
+      markChanged();
+    },
+    [markChanged],
+  );
+
+  /** Keeps the notebook with the project. */
+  const setNotes = useCallback(
+    (next: Note[]) => {
+      const start = base.current;
+      if (readOnlyRef.current || !start) return;
+      base.current = { ...start, otherEntries: writeNotes(start.otherEntries, next) };
+      setNotesState(next);
       markChanged();
     },
     [markChanged],
@@ -599,6 +613,8 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setSceneNumbers,
     sequences,
     setSequences,
+    notes,
+    setNotes,
     onDocChange,
     dismissRestored,
     dismissNotice,

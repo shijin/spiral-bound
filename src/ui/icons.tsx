@@ -127,6 +127,13 @@ export const GlossaryIcon = () => (
     <path d="M9 7.5h6M9 11h4" />
   </Icon>
 );
+export const NotesIcon = () => (
+  <Icon>
+    <path d="M6 3h9l4 4v14H6z" />
+    <path d="M9 10h7M9 13.5h7M9 17h4" />
+    <path d="M15 3v4h4" />
+  </Icon>
+);
 export const CloseIcon = () => (
   <Icon>
     <path d="M6 6l12 12M18 6L6 18" />

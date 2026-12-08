@@ -7,6 +7,7 @@ import {
   addCheckpoint,
   dueForAutoCheckpoint,
   listRevisions,
+  mergeRevisions,
   renameRevision,
   restoreRevision,
 } from "./revisions";
@@ -104,5 +105,25 @@ describe("in the project file", () => {
     expect(read.value.problems).toEqual([]);
     expect(listRevisions(read.value.contents)).toEqual(listRevisions(contents));
     expect(read.value.contents.revisionSnapshots).toEqual(contents.revisionSnapshots);
+  });
+});
+
+describe("merging", () => {
+  it("keeps both an automatic checkpoint and a named draft taken at the same time", async () => {
+    const start = makeSampleContents();
+    const auto = await addCheckpoint(start, { kind: "auto", now: at(1) });
+    const named = await addCheckpoint(start, { kind: "named", name: "Table read", now: at(1) });
+    const merged = { ...start, ...mergeRevisions(named, auto) };
+    expect(listRevisions(merged).map((r) => r.kind).sort()).toEqual(["auto", "named"]);
+    expect(merged.revisionSnapshots.size).toBe(2);
+  });
+
+  it("takes the incoming copy of a revision in both, so a rename sticks", async () => {
+    const saved = await addCheckpoint(makeSampleContents(), { kind: "save", now: at(0) });
+    const id = listRevisions(saved)[0]!.id;
+    const renamed = renameRevision(saved, id, "Mentor draft");
+    const merged = mergeRevisions(saved, renamed);
+    expect(merged.revisionIndex.revisions).toHaveLength(1);
+    expect(merged.revisionIndex.revisions[0]?.name).toBe("Mentor draft");
   });
 });
