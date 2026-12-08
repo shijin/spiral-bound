@@ -9,7 +9,7 @@
   --color-*: initial;
   --text-*: initial;
 
-  --font-sans: system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter Variable", system-ui, "Segoe UI", Roboto, sans-serif;
   /* Courier Prime matches Courier's fixed letter width, which pagination
      depends on. Indic scripts have no Courier glyphs and fall back to Noto. */
   --font-screenplay: "Courier Prime", "Noto Sans Devanagari", "Noto Sans Malayalam", "Noto Sans Tamil", monospace;
@@ -18,39 +18,47 @@
   --text-screenplay: 12pt;
   --text-screenplay--line-height: 12pt;
 
-  --color-bg: #fbfaf7;
+  /* Ember light: white panels, black buttons, warm orange for "you are here". */
+  --color-bg: #fbfaf9;
   --color-bg-elevated: #ffffff;
-  --color-bg-sunken: #f3f1ec;
+  --color-bg-sunken: #f3f1ee;
+  /* The paper and the ink on it. */
   --color-page: #ffffff;
-  --color-text-primary: #1f1d1a;
-  --color-text-secondary: #5c5852;
-  --color-text-tertiary: #8c877f;
-  --color-border-subtle: #e6e2da;
-  --color-border-strong: #cfc9be;
-  --color-accent: #2f4a7a;
-  --color-accent-subtle: #e8edf6;
-  --color-success: #2f7a4f;
+  --color-ink: #151515;
+  --color-page-current: #fbf4ef;
+  --color-text-primary: #141416;
+  --color-text-secondary: #5f5c59;
+  --color-text-tertiary: #8f8b86;
+  --color-border-subtle: #e6e3df;
+  --color-border-strong: #d2cec8;
+  --color-accent: #e0451a;
+  --color-accent-subtle: #fdeee7;
+  /* The main button on a screen, such as Export PDF. */
+  --color-primary: #0e0e10;
+  --color-primary-hover: #2a2a2e;
+  --color-on-primary: #ffffff;
+  --color-success: #23824f;
   --color-warning: #a86a12;
-  --color-error: #b3372e;
+  --color-error: #c2372b;
   /* The surface around the page, and the space between pages. */
-  --color-desk: #e9e5dd;
-  /* The dark side rail and scene list. Kept dark in both themes. */
-  --color-rail: #16202f;
-  --color-rail-panel: #1d2940;
-  --color-rail-card: #243350;
-  --color-rail-card-active: #2d4066;
-  --color-rail-border: #2a3852;
-  --color-rail-text: #e6ebf2;
-  --color-rail-muted: #8e9bb0;
-  /* A warm marker for "you are here": the current line, card and rail item. */
-  --color-highlight: #e0a458;
-  --color-highlight-subtle: #fff6e6;
+  --color-desk: #efedea;
+  /* The left rail and scene list. */
+  --color-rail: #ffffff;
+  --color-rail-panel: #fbfaf9;
+  --color-rail-card: #ffffff;
+  --color-rail-card-active: #fff6f1;
+  --color-rail-border: #e6e3df;
+  --color-rail-text: #141416;
+  --color-rail-muted: #6f6c69;
+  /* The warm marker for "you are here": the current line, card and rail item. */
+  --color-highlight: #e0451a;
+  --color-highlight-subtle: #fdeee7;
   /* Scene card stripes: interior, exterior, and anything else. */
-  --color-scene-int: #6fa8dc;
-  --color-scene-ext: #7fb77e;
-  --color-scene-other: #b39ddb;
+  --color-scene-int: #4c8dff;
+  --color-scene-ext: #33c48d;
+  --color-scene-other: #a06bff;
 
-  /* Colours a writer can give a scene card. Same in both themes, since the card panel is always dark. */
+  /* Colours a writer can give a scene card. Bright enough to read on light and dark cards. */
   --color-card-red: #e06c75;
   --color-card-orange: #e39b5b;
   --color-card-yellow: #e5c07b;
@@ -84,27 +92,38 @@
 
 /* Dark values override the same token names, so components never need dark: variants. */
 [data-theme="dark"] {
-  --color-bg: #161514;
-  --color-bg-elevated: #1f1e1c;
-  --color-bg-sunken: #121110;
-  --color-page: #1c1b19;
-  --color-text-primary: #ece8e1;
-  --color-text-secondary: #a9a39a;
-  --color-text-tertiary: #7a746b;
-  --color-border-subtle: #2e2c29;
-  --color-border-strong: #45423d;
-  --color-accent: #8ea6d6;
-  --color-accent-subtle: #23293a;
-  --color-success: #6dbf8e;
-  --color-warning: #e0a54a;
-  --color-error: #e5776d;
-  --color-desk: #0f0e0d;
-  --color-rail: #0d131d;
-  --color-rail-panel: #141c2b;
-  --color-rail-card: #1b2639;
-  --color-rail-card-active: #24324c;
-  --color-rail-border: #222d42;
-  --color-highlight-subtle: #2e2619;
+  /* Ember dark: near-black panels, cream paper, a glowing orange accent. */
+  --color-bg: #111113;
+  --color-bg-elevated: #18181b;
+  --color-bg-sunken: #0b0b0c;
+  /* The paper stays cream in the dark, like a lit page on a dark desk. */
+  --color-page: #f6f3ec;
+  --color-ink: #151515;
+  --color-page-current: #ece6db;
+  --color-text-primary: #ececee;
+  --color-text-secondary: #a1a1aa;
+  --color-text-tertiary: #6e6e77;
+  --color-border-subtle: #232327;
+  --color-border-strong: #36363c;
+  --color-accent: #ff5b22;
+  --color-accent-subtle: #2a1710;
+  --color-primary: #ff5b22;
+  --color-primary-hover: #ff7440;
+  --color-on-primary: #ffffff;
+  --color-success: #5fd08a;
+  --color-warning: #f0b44a;
+  --color-error: #f47067;
+  --color-desk: #0d0d0f;
+  --color-rail: #09090a;
+  --color-rail-panel: #111113;
+  --color-rail-card: #18181b;
+  --color-rail-card-active: #1f1f23;
+  --color-rail-border: #232327;
+  --color-rail-text: #ececee;
+  --color-rail-muted: #8a8a93;
+  --color-highlight: #ff5b22;
+  --color-highlight-subtle: #2a1710;
+  color-scheme: dark;
 }
 
 @layer base {
@@ -112,5 +131,13 @@
     background: var(--color-bg);
     color: var(--color-text-primary);
     font-family: var(--font-sans);
+    /* Inter's straighter 1 and open digits read better in page and scene numbers. */
+    font-feature-settings: "cv01", "cv09", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-accent) 30%, transparent);
   }
 }

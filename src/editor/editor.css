@@ -10,6 +10,7 @@
 
 .sp-desk {
   background: var(--color-desk);
+  --sp-page-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 20px 50px rgb(30 20 10 / 0.12), 0 0 0 1px rgb(0 0 0 / 0.04);
   padding: 2rem 1rem 4rem;
   overflow-x: auto;
 }
@@ -22,23 +23,33 @@
   margin: 0 auto;
   padding: 1in 1in 1in 1.5in;
   background: var(--color-page);
-  color: var(--color-text-primary);
+  color: var(--color-ink);
   font-family: var(--font-screenplay);
   font-size: 12pt;
   line-height: 12pt;
   border-radius: 2px;
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.08),
-    0 12px 32px rgb(40 35 25 / 0.14);
+  box-shadow: var(--sp-page-shadow);
   outline: none;
+}
+
+/* In the dark, a soft orange glow falls on the desk behind the page. */
+[data-theme="dark"] .sp-desk {
+  background:
+    radial-gradient(60rem 30rem at 50% -8rem, rgb(255 91 34 / 0.13), transparent 70%) no-repeat,
+    var(--color-desk);
+  --sp-page-shadow: 0 30px 80px rgb(0 0 0 / 0.65), 0 0 0 1px rgb(255 255 255 / 0.04);
+}
+
+.sp-page {
+  caret-color: var(--color-accent);
 }
 
 /* A soft marker on the line being written, with a warm bar in the margin. */
 .sp-page.ProseMirror-focused .sp-el.sp-current {
-  background: var(--color-highlight-subtle);
+  background: var(--color-page-current);
   box-shadow:
-    -0.15in 0 0 var(--color-highlight-subtle),
-    0.15in 0 0 var(--color-highlight-subtle),
+    -0.15in 0 0 var(--color-page-current),
+    0.15in 0 0 var(--color-page-current),
     -0.18in 0 0 var(--color-highlight);
 }
 
@@ -135,7 +146,8 @@
   box-sizing: border-box;
   padding: calc(0.5in - 12pt) 1in 0 0;
   text-align: right;
-  color: var(--color-text-secondary);
+  /* Page numbers in a softer ink, so they read on the paper in both themes. */
+  color: color-mix(in srgb, var(--color-ink) 60%, var(--color-page));
 }
 
 /* Scene numbers in the margins, like the PDF: 0.75in in from each paper edge. */

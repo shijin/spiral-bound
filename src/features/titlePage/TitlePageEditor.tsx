@@ -70,7 +70,7 @@ function TitlePagePreview({ value }: { value: TitlePage }) {
   return (
     <div
       aria-label="Title page preview"
-      className="relative flex h-[11in] w-[8.5in] origin-top scale-75 flex-col bg-page font-screenplay text-screenplay text-text-primary shadow"
+      className="relative flex h-[11in] w-[8.5in] origin-top scale-75 flex-col bg-page font-screenplay text-screenplay text-ink shadow"
       style={{ padding: "1in 1in 1in 1.5in", marginBottom: "-2.75in" }}
     >
       <div className="mt-[3in] text-center">

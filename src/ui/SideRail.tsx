@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import { PRODUCT_NAME } from "../config/product";
+import { toggleTheme } from "./theme";
 import { CharactersIcon, DraftsIcon, GlossaryIcon, NotesIcon, ScriptIcon, StoriesIcon, ThemeIcon, TitleIcon } from "./icons";
 
 export type View = "stories" | "script" | "characters" | "notes" | "title" | "drafts";
@@ -18,11 +19,6 @@ const initials = PRODUCT_NAME.split(/\s+/)
   .join("")
   .slice(0, 2)
   .toUpperCase();
-
-function toggleTheme() {
-  const root = document.documentElement;
-  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-}
 
 const itemClass = (active: boolean) =>
   "flex w-14 flex-col items-center gap-1 rounded-lg py-2 text-caption transition-colors " +

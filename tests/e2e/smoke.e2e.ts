@@ -16,8 +16,12 @@ test("nothing is fetched from the internet, fonts included", async ({ page }) =>
   expect(external).toEqual([]);
 });
 
-test("the theme switches between light and dark", async ({ page }) => {
+test("the theme starts dark, switches to light, and is remembered", async ({ page }) => {
   await page.goto("/");
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "dark");
   await page.getByRole("button", { name: "Toggle light and dark" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "light");
 });
