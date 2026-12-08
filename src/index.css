@@ -71,28 +71,29 @@
   --color-card-purple: #b39ddb;
   --color-card-pink: #e48fb6;
 
-  --text-h1: 1.75rem;
-  --text-h1--line-height: 2.25rem;
+  /* Interface type, kept compact so the page stays the star. */
+  --text-h1: 1.5rem;
+  --text-h1--line-height: 2rem;
   --text-h1--font-weight: 600;
-  --text-h2: 1.375rem;
-  --text-h2--line-height: 1.875rem;
+  --text-h2: 1.1875rem;
+  --text-h2--line-height: 1.625rem;
   --text-h2--font-weight: 600;
-  --text-h3: 1.125rem;
-  --text-h3--line-height: 1.625rem;
+  --text-h3: 1rem;
+  --text-h3--line-height: 1.5rem;
   --text-h3--font-weight: 600;
-  --text-h4: 1rem;
-  --text-h4--line-height: 1.5rem;
+  --text-h4: 0.875rem;
+  --text-h4--line-height: 1.25rem;
   --text-h4--font-weight: 600;
-  --text-body: 0.9375rem;
-  --text-body--line-height: 1.5rem;
-  --text-meta: 0.8125rem;
-  --text-meta--line-height: 1.25rem;
-  --text-caption: 0.75rem;
-  --text-caption--line-height: 1rem;
+  --text-body: 0.8125rem;
+  --text-body--line-height: 1.25rem;
+  --text-meta: 0.75rem;
+  --text-meta--line-height: 1.125rem;
+  --text-caption: 0.6875rem;
+  --text-caption--line-height: 0.9375rem;
   /* Small labels under the rail icons. */
-  --text-micro: 0.6875rem;
-  --text-micro--line-height: 0.875rem;
-  --text-label: 0.8125rem;
+  --text-micro: 0.625rem;
+  --text-micro--line-height: 0.8125rem;
+  --text-label: 0.75rem;
   --text-label--line-height: 1rem;
   --text-label--font-weight: 500;
 
