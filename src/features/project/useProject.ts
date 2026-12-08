@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AppInfo, ProjectContents } from "../../core/format/write";
 import type { ScreenplayElement, TitlePage } from "../../core/model/screenplay";
 import { chooseSaveTarget, openProjectFile, writeToTarget, type FileTarget } from "../../platform/files/files";
-import { recallFileTarget } from "../../platform/files/handles";
+import { recallFileTarget, rememberFileHandle } from "../../platform/files/handles";
 import { openDatabase, type RecentProject, type WorkingCopy } from "../../platform/storage/db";
 import { requestPersistentStorage } from "../../platform/storage/persist";
 import {
@@ -24,9 +24,12 @@ import type { Screenplay } from "../../core/model/screenplay";
 import { Autosaver } from "./autosaver";
 import { describeImport, readFdx } from "../import/fdx";
 import { makeImportedProject, makeNewProject, type NewProjectOptions } from "./newProject";
+import { lockProject } from "../../platform/locks/projectLock";
 import {
   THIS_APP,
+  browserHasNewerWork,
   fileErrorMessage,
+  keepBrowserWorkAsDraft,
   readOpenedBytes,
   saveContentsToFile,
   storeOpenedProject,
@@ -37,6 +40,8 @@ import {
 // works, brings it back after a crash, and saves to and opens real files.
 
 const db = openDatabase();
+
+const LOCKED_MESSAGE = "This script is open in another tab. Make changes there, or close that tab and press Try again.";
 
 type StoredProject = {
   contents: ProjectContents;
@@ -92,6 +97,15 @@ export type ProjectState =
       openCount: number;
     };
 
+/** Asked when an opened file is older than this browser's work on the same script. */
+export type NewerWorkQuestion = {
+  title: string;
+  fileSavedAt: string;
+  browserChangedAt: string;
+};
+
+export type NewerWorkChoice = "browser" | "file";
+
 type Options = {
   makeNew: () => ProjectContents;
   /** Open the project used last, instead of the new one. */
@@ -115,6 +129,50 @@ export function useProject({ makeNew, reopenLast }: Options) {
   const busy = useRef(false);
 
   const saver = useRef<Autosaver | null>(null);
+
+  // Only one tab may change a script. Another tab shows it read only.
+  const [lock, setLock] = useState<{ projectId: string; elsewhere: boolean } | null>(null);
+  const [lockAttempt, setLockAttempt] = useState(0);
+  const projectId = state.status === "ready" ? state.contents.project.id : null;
+  const readOnly = lock !== null && lock.projectId === projectId && lock.elsewhere;
+  const readOnlyRef = useRef(false);
+  useEffect(() => {
+    readOnlyRef.current = readOnly;
+  }, [readOnly]);
+  useEffect(() => {
+    if (!projectId) return;
+    let cancelled = false;
+    let release: (() => void) | null = null;
+    void lockProject(projectId).then((result) => {
+      if (result.kind === "acquired") {
+        if (cancelled) return result.release();
+        release = result.release;
+      }
+      if (!cancelled) setLock({ projectId, elsewhere: result.kind === "held-elsewhere" });
+    });
+    return () => {
+      cancelled = true;
+      release?.();
+    };
+  }, [projectId, lockAttempt]);
+  const retryLock = useCallback(() => setLockAttempt((n) => n + 1), []);
+
+  // The question shown when an opened file is older than this browser's work.
+  const [newerWork, setNewerWork] = useState<NewerWorkQuestion | null>(null);
+  const answerNewerWork = useRef<((choice: NewerWorkChoice) => void) | null>(null);
+  const askNewerWork = useCallback(
+    (question: NewerWorkQuestion) =>
+      new Promise<NewerWorkChoice>((resolve) => {
+        answerNewerWork.current = resolve;
+        setNewerWork(question);
+      }),
+    [],
+  );
+  const chooseNewerWork = useCallback((choice: NewerWorkChoice) => {
+    answerNewerWork.current?.(choice);
+    answerNewerWork.current = null;
+    setNewerWork(null);
+  }, []);
 
   const current = useCallback((): ProjectContents | null => {
     const start = base.current;
@@ -235,6 +293,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
   }, [current, keepRevisions]);
 
   const markChanged = useCallback(() => {
+    if (readOnlyRef.current) return;
     saver.current?.changed();
     setFile((f) => (f.changed ? f : { ...f, changed: true }));
   }, []);
@@ -242,6 +301,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
   /** Give to ScriptEditor's onDocChange. */
   const onDocChange = useCallback(
     (read: () => ScreenplayElement[]) => {
+      if (readOnlyRef.current) return;
       readElements.current = read;
       markChanged();
     },
@@ -250,6 +310,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
 
   const setTitlePage = useCallback(
     (next: TitlePage) => {
+      if (readOnlyRef.current) return;
       titleRef.current = next;
       setTitlePageState(next);
       markChanged();
@@ -278,6 +339,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
   const saveToFile = useCallback(
     (mode: "save" | "save-as") =>
       runExclusive(async () => {
+        if (readOnlyRef.current) return setNotice(LOCKED_MESSAGE);
         // Anything still waiting is stored first, so the browser copy and the file match afterwards.
         await saver.current?.flush();
         const latest = current();
@@ -314,8 +376,32 @@ export function useProject({ makeNew, reopenLast }: Options) {
         const opened = await readOpenedBytes(picked.value.bytes);
         if (!opened.ok) return setNotice(fileErrorMessage(opened.error));
         const now = new Date().toISOString();
-        const stored = await storeOpenedProject(db, opened.value, picked.value.target, now);
-        const { contents } = opened.value;
+
+        // The browser may hold newer work on this script than the file. Ask before replacing it.
+        let { contents } = opened.value;
+        const lookup = await readStoredProject(contents.project.id);
+        const copy = lookup.found?.copy ?? null;
+        if (lookup.found && copy && (await browserHasNewerWork(copy, opened.value))) {
+          const choice = await askNewerWork({
+            title: displayTitle(copy.contents),
+            fileSavedAt: opened.value.savedAt,
+            browserChangedAt: copy.updatedAt,
+          });
+          if (choice === "browser") {
+            // Carry on with the newer work; the next Save writes it to the file just opened.
+            showStored({ ...lookup.found, target: picked.value.target }, false);
+            if (picked.value.target.kind === "handle") {
+              await rememberFileHandle(db, copy.projectId, picked.value.target.handle);
+            }
+            setFile({ name: picked.value.target.name, savedAt: opened.value.savedAt, changed: true, busy: true });
+            setNotice(null);
+            void rememberRecent(copy.contents, now);
+            return;
+          }
+          contents = await keepBrowserWorkAsDraft(contents, copy.contents.screenplay, now);
+        }
+
+        const stored = await storeOpenedProject(db, { ...opened.value, contents }, picked.value.target, now);
         target.current = picked.value.target;
         createdBy.current = opened.value.createdBy;
         setFile({ name: picked.value.target.name, savedAt: now, changed: false, busy: true });
@@ -324,9 +410,10 @@ export function useProject({ makeNew, reopenLast }: Options) {
         void rememberRecent(contents, now);
         const problems = opened.value.problems.join(" ");
         const storeProblem = stored.ok ? "" : fileErrorMessage(stored.error);
-        setNotice([problems, storeProblem].filter(Boolean).join(" ") || null);
+        const kept = contents === opened.value.contents ? "" : "The newer work from this browser is kept in Drafts.";
+        setNotice([kept, problems, storeProblem].filter(Boolean).join(" ") || null);
       }),
-    [runExclusive, show],
+    [askNewerWork, runExclusive, show, showStored],
   );
 
   const dismissNotice = useCallback(() => setNotice(null), []);
@@ -388,6 +475,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
   /** Keeps the script as it is now as a draft with a name. */
   const saveNamedDraft = useCallback(
     async (name: string) => {
+      if (readOnlyRef.current) return setNotice(LOCKED_MESSAGE);
       const contents = current();
       if (!contents) return;
       keepRevisions(await addCheckpoint(contents, { kind: "named", name, now: new Date().toISOString() }));
@@ -398,7 +486,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
 
   const renameDraft = useCallback(
     (revisionId: string, name: string) => {
-      if (!base.current) return;
+      if (readOnlyRef.current || !base.current) return;
       keepRevisions(renameRevision(base.current, revisionId, name));
       markChanged();
     },
@@ -415,6 +503,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
   const restoreDraft = useCallback(
     (revisionId: string) =>
       runExclusive(async () => {
+        if (readOnlyRef.current) return setNotice(LOCKED_MESSAGE);
         await saver.current?.flush();
         const contents = current();
         if (!contents) return;
@@ -432,6 +521,12 @@ export function useProject({ makeNew, reopenLast }: Options) {
     save,
     file,
     notice,
+    /** True when another tab has this script open, so this one only shows it. */
+    readOnly,
+    retryLock,
+    /** Set while Open waits for the writer to choose between the file and newer work. */
+    newerWork,
+    chooseNewerWork,
     titlePage,
     setTitlePage,
     onDocChange,

@@ -41,6 +41,8 @@ type Props = {
   scenesTarget?: HTMLElement | null;
   /** Which page margins show scene numbers. */
   sceneNumbers?: SceneNumberMode;
+  /** Shows the script without letting it be changed, for example while another tab has it open. */
+  readOnly?: boolean;
 };
 
 const WORDS = /\S+/g;
@@ -56,6 +58,7 @@ export function ScriptEditor({
   statusTarget = null,
   scenesTarget = null,
   sceneNumbers = "off",
+  readOnly = false,
 }: Props) {
   // Converted once on first render. After that the editor owns the text,
   // so later prop changes are ignored on purpose.
@@ -82,6 +85,11 @@ export function ScriptEditor({
       },
     },
   });
+
+  // Switching read only on or off is not a change to the script, so no update is sent.
+  useEffect(() => {
+    editor?.setEditable(!readOnly, false);
+  }, [editor, readOnly]);
 
   const layout = useLayout(editor, { spec: pageSpec, showMoreContinued: true, sceneNumbers: false });
 
@@ -148,7 +156,7 @@ export function ScriptEditor({
 
   return (
     <div>
-      {toolbarTarget ? createPortal(<ElementToolbar editor={editor} />, toolbarTarget) : null}
+      {toolbarTarget ? createPortal(<ElementToolbar editor={editor} readOnly={readOnly} />, toolbarTarget) : null}
       {statusTarget ? createPortal(status, statusTarget) : null}
       {scenesTarget
         ? createPortal(<SceneCards cards={cards} currentId={currentScene?.id ?? null} onPick={goToScene} />, scenesTarget)

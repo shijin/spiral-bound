@@ -8,6 +8,7 @@ import { ExportPdfButton } from "./features/export/ExportPdfButton";
 import { usePdfExport } from "./features/export/usePdfExport";
 import { makeDevProject } from "./features/project/devProject";
 import { FileMenu, FileNotice, FileStatus } from "./features/project/FileMenu";
+import { LockedBanner, NewerWorkPrompt } from "./features/project/SafetyBanners";
 import { RestoredBanner, SaveStatus } from "./features/project/SaveStatus";
 import { useProject } from "./features/project/useProject";
 import { MyStories } from "./features/stories/MyStories";
@@ -63,6 +64,8 @@ export default function App() {
           </div>
         </header>
 
+        {project.newerWork ? <NewerWorkPrompt question={project.newerWork} onChoose={project.chooseNewerWork} /> : null}
+        {project.readOnly ? <LockedBanner onRetry={project.retryLock} /> : null}
         {pdf.error ? <FileNotice message={pdf.error} onDismiss={pdf.dismissError} /> : null}
         {project.notice ? <FileNotice message={project.notice} onDismiss={project.dismissNotice} /> : null}
         {restoredFrom ? <RestoredBanner from={restoredFrom} onDismiss={project.dismissRestored} /> : null}
@@ -79,6 +82,7 @@ export default function App() {
                 key={`${contents.project.id}-${openCount}`}
                 pageSpec={contents.project.settings.pageSpec}
                 autoFocus={openCount > 0}
+              readOnly={project.readOnly}
                 initialElements={contents.screenplay.elements}
                 onDocChange={project.onDocChange}
                 toolbarTarget={view === "script" ? toolbarSlot : null}

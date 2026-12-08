@@ -4,7 +4,9 @@ import { writeProjectFile, type AppInfo, type ProjectContents } from "../../core
 import { err, ok, type Result } from "../../core/result";
 import type { FileTarget, OpenError, SaveError } from "../../platform/files/files";
 import { rememberFileHandle } from "../../platform/files/handles";
-import type { SpiralDatabase } from "../../platform/storage/db";
+import type { Screenplay } from "../../core/model/screenplay";
+import { addCheckpoint, screenplayHash } from "../../core/revisions/revisions";
+import type { SpiralDatabase, WorkingCopy } from "../../platform/storage/db";
 import { markSavedToFile, saveWorkingCopy, type StorageError } from "../../platform/storage/workingCopy";
 
 // Save and Open, kept apart from React so they can be tested without a browser.
@@ -49,13 +51,15 @@ export type OpenedProject = {
   readonly contents: ProjectContents;
   readonly createdBy: AppInfo;
   readonly problems: readonly string[];
+  /** When the file was saved. */
+  readonly savedAt: string;
 };
 
 export async function readOpenedBytes(bytes: Uint8Array): Promise<Result<OpenedProject, ReadFailure>> {
   const read = await readProjectFile(bytes);
   if (!read.ok) return err(read.error);
   const { contents, manifest, problems } = read.value;
-  return ok({ contents, createdBy: manifest.createdBy, problems });
+  return ok({ contents, createdBy: manifest.createdBy, problems, savedAt: manifest.savedAt });
 }
 
 /** Records an opened file in the browser, as if it had just been saved there. */
@@ -71,6 +75,36 @@ export async function storeOpenedProject(
   if (!marked.ok) return marked;
   if (target.kind === "handle") await rememberFileHandle(db, opened.contents.project.id, target.handle);
   return ok(undefined);
+}
+
+/**
+ * True when this browser holds work on the same script that was changed
+ * after the opened file was saved and differs from it. Opening the file
+ * would then replace newer work, so the writer is asked first.
+ */
+export async function browserHasNewerWork(copy: WorkingCopy | null, opened: OpenedProject): Promise<boolean> {
+  if (!copy || copy.projectId !== opened.contents.project.id) return false;
+  if (copy.updatedAt <= opened.savedAt) return false;
+  const [mine, theirs] = await Promise.all([
+    screenplayHash(copy.contents.screenplay),
+    screenplayHash(opened.contents.screenplay),
+  ]);
+  return mine !== theirs;
+}
+
+export const BROWSER_COPY_DRAFT = "From this browser, before opening the file";
+
+/** The opened file, with the browser's newer work kept as a draft so nothing is lost. */
+export async function keepBrowserWorkAsDraft(
+  opened: ProjectContents,
+  browserScreenplay: Screenplay,
+  now: string,
+): Promise<ProjectContents> {
+  const withDraft = await addCheckpoint(
+    { ...opened, screenplay: browserScreenplay },
+    { kind: "recovered", now, name: BROWSER_COPY_DRAFT },
+  );
+  return { ...withDraft, screenplay: opened.screenplay };
 }
 
 /** Plain sentences for the writer. Null means say nothing (they cancelled). */

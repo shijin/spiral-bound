@@ -5,11 +5,15 @@ import { ok } from "../../core/result";
 import { makeSampleContents } from "../../core/testing/sampleProject";
 import type { FileTarget } from "../../platform/files/files";
 import { recallFileTarget } from "../../platform/files/handles";
-import { openDatabase, type SpiralDatabase } from "../../platform/storage/db";
+import type { ProjectContents } from "../../core/format/write";
+import { openDatabase, type SpiralDatabase, type WorkingCopy } from "../../platform/storage/db";
 import { hasUnsavedChanges, loadWorkingCopy } from "../../platform/storage/workingCopy";
 import {
+  BROWSER_COPY_DRAFT,
   THIS_APP,
+  browserHasNewerWork,
   fileErrorMessage,
+  keepBrowserWorkAsDraft,
   readOpenedBytes,
   saveContentsToFile,
   storeOpenedProject,
@@ -123,6 +127,53 @@ describe("opening a file", () => {
     } finally {
       await other.delete();
     }
+  });
+});
+
+describe("opening a file older than the browser's work", () => {
+  const later = "2026-12-07T11:00:00.000Z";
+
+  async function openedAt(savedAt: string) {
+    const disk = memoryDisk();
+    await saveContentsToFile(db, disk.write, makeSampleContents(), handleTarget, THIS_APP, savedAt);
+    const opened = await readOpenedBytes(disk.written[0]!);
+    if (!opened.ok) throw new Error("did not open");
+    return opened.value;
+  }
+
+  function browserCopy(contents: ProjectContents, updatedAt: string): WorkingCopy {
+    return { projectId: contents.project.id, contents, updatedAt, savedToFileAt: now };
+  }
+
+  function edited(contents: ProjectContents): ProjectContents {
+    const [first, ...rest] = contents.screenplay.elements;
+    if (!first) throw new Error("empty sample");
+    const changed = { ...first, content: [{ text: "Newer words." }] };
+    return { ...contents, screenplay: { ...contents.screenplay, elements: [changed, ...rest] } };
+  }
+
+  it("asks when the browser's copy is newer and different", async () => {
+    const opened = await openedAt(now);
+    expect(await browserHasNewerWork(browserCopy(edited(opened.contents), later), opened)).toBe(true);
+  });
+
+  it("does not ask when the browser's copy is the same, older, absent or another script", async () => {
+    const opened = await openedAt(now);
+    expect(await browserHasNewerWork(browserCopy(opened.contents, later), opened)).toBe(false);
+    expect(await browserHasNewerWork(browserCopy(edited(opened.contents), "2026-12-07T09:00:00.000Z"), opened)).toBe(false);
+    expect(await browserHasNewerWork(null, opened)).toBe(false);
+    const other = edited(makeSampleContents());
+    expect(await browserHasNewerWork(browserCopy(other, later), opened)).toBe(false);
+  });
+
+  it("keeps the browser's work as a draft when the file is used", async () => {
+    const opened = await openedAt(now);
+    const newer = edited(opened.contents).screenplay;
+    const kept = await keepBrowserWorkAsDraft(opened.contents, newer, later);
+    expect(kept.screenplay).toEqual(opened.contents.screenplay);
+    const draft = kept.revisionIndex.revisions.at(-1);
+    expect(draft).toMatchObject({ kind: "recovered", name: BROWSER_COPY_DRAFT, createdAt: later });
+    expect(kept.revisionSnapshots.get(draft?.id ?? "")).toEqual(newer);
   });
 });
 

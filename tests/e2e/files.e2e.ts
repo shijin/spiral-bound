@@ -90,16 +90,43 @@ test("Ctrl+S saves to a file, and Open brings that version back", async ({ page 
   await expect(status).toContainText("Saved to The Last Ferry.spiral");
   expect((await dialogCounts(page)).save).toBe(1);
 
-  await page.keyboard.type(" Lost words.");
+  await page.keyboard.type(" Newer words.");
   await page.getByRole("button", { name: "Open" }).click();
+  // The browser has newer work than the file, so Open asks first.
+  const prompt = page.getByRole("alertdialog", { name: "Newer work in this browser" });
+  await expect(prompt).toBeVisible();
+  await prompt.getByRole("button", { name: /Use the file/ }).click();
+  await expect(prompt).toBeHidden();
   await expect(page.locator(".sp-page")).toContainText("Unsaved words.");
-  await expect(page.locator(".sp-page")).not.toContainText("Lost words.");
+  await expect(page.locator(".sp-page")).not.toContainText("Newer words.");
   await expect(status).toContainText("Saved to The Last Ferry.spiral");
+  await expect(page.getByText("The newer work from this browser is kept in Drafts.")).toBeVisible();
 
   // The cursor is in the script straight away, so typing carries on without a click.
   await expect(page.locator(".sp-page")).toBeFocused();
   await page.keyboard.type("Typed after opening. ");
   await expect(page.locator(".sp-page")).toContainText("Typed after opening.");
+});
+
+test("Open can keep the newer work in the browser instead of the file", async ({ page }) => {
+  await fakeFileDialogs(page);
+  await page.goto("/");
+  await page.locator(".sp-page > p").last().click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Control+s");
+  const status = page.getByTestId("file-status");
+  await expect(status).toContainText("Saved to The Last Ferry.spiral");
+
+  await page.keyboard.type(" Newer words.");
+  await page.getByRole("button", { name: "Open" }).click();
+  await page.getByRole("button", { name: "Keep the newer work" }).click();
+  await expect(page.locator(".sp-page")).toContainText("Newer words.");
+  await expect(status).toContainText("changes not saved");
+
+  // The next save writes the newer work into the file that was opened.
+  await page.keyboard.press("Control+s");
+  await expect(status).toContainText("Saved to The Last Ferry.spiral");
+  expect((await dialogCounts(page)).save).toBe(1);
 });
 
 test("Save As always asks where", async ({ page }) => {

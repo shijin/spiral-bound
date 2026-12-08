@@ -46,12 +46,14 @@ const HINTS: Record<ElementType, string> = {
 
 type Props = {
   editor: Editor | null;
+  /** Greys the buttons out while the script cannot be changed. */
+  readOnly?: boolean;
 };
 
 // The element buttons in the top bar. They show which element the cursor
 // is in, and clicking one adds that element, for writers who prefer the
 // mouse to Tab and Enter.
-export function ElementToolbar({ editor }: Props) {
+export function ElementToolbar({ editor, readOnly = false }: Props) {
   const [helpOpen, setHelpOpen] = useState(false);
   const current = useEditorState({
     editor,
@@ -73,7 +75,7 @@ export function ElementToolbar({ editor }: Props) {
             type="button"
             title={`${HINTS[type]} (${showKeys(ELEMENT_SHORTCUTS[type])})`}
             aria-pressed={active}
-            disabled={!editor}
+            disabled={!editor || readOnly}
             // Keep focus in the page so the cursor does not jump away.
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
@@ -82,7 +84,7 @@ export function ElementToolbar({ editor }: Props) {
               editor.view.focus();
             }}
             className={
-              "flex w-16 flex-col items-center gap-0.5 rounded-lg py-1 text-caption transition-colors " +
+              "flex w-16 flex-col items-center gap-0.5 rounded-lg py-1 text-caption transition-colors disabled:opacity-40 " +
               (active
                 ? "bg-bg-elevated font-semibold text-accent shadow-sm"
                 : "text-text-secondary hover:bg-bg-elevated hover:text-text-primary")
