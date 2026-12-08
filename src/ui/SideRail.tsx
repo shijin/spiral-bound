@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import { PRODUCT_NAME } from "../config/product";
-import { CharactersIcon, DraftsIcon, ScriptIcon, StoriesIcon, ThemeIcon, TitleIcon } from "./icons";
+import { CharactersIcon, DraftsIcon, GlossaryIcon, ScriptIcon, StoriesIcon, ThemeIcon, TitleIcon } from "./icons";
 
 export type View = "stories" | "script" | "characters" | "title" | "drafts";
 
@@ -28,7 +28,13 @@ const itemClass = (active: boolean) =>
   (active ? "bg-rail-card-active text-rail-text [&_svg]:text-highlight" : "text-rail-muted hover:bg-rail-card hover:text-rail-text");
 
 // The dark strip down the left edge: the app's main places, always in reach.
-export function SideRail({ view, onChange }: { view: View; onChange: (view: View) => void }) {
+export function SideRail(props: {
+  view: View;
+  onChange: (view: View) => void;
+  glossaryOpen: boolean;
+  onToggleGlossary: () => void;
+}) {
+  const { view, onChange } = props;
   return (
     <nav aria-label="Views" className="flex w-16 shrink-0 flex-col items-center gap-1 bg-rail py-3">
       <div
@@ -50,6 +56,17 @@ export function SideRail({ view, onChange }: { view: View; onChange: (view: View
           {label}
         </button>
       ))}
+      {/* Opens beside whatever is on screen, rather than replacing it. */}
+      <button
+        type="button"
+        aria-label="Glossary"
+        aria-pressed={props.glossaryOpen}
+        className={itemClass(props.glossaryOpen)}
+        onClick={props.onToggleGlossary}
+      >
+        <GlossaryIcon />
+        Glossary
+      </button>
       <div className="flex-1" />
       <button type="button" aria-label="Toggle light and dark" className={itemClass(false)} onClick={toggleTheme}>
         <ThemeIcon />

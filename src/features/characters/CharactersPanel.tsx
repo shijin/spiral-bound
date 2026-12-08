@@ -18,6 +18,8 @@ type Props = {
   cast: readonly CastMember[];
   readOnly: boolean;
   onChange: (next: Character[]) => void;
+  /** Opens the glossary at a term. Left out when no glossary has that term. */
+  explain?: { has: (term: string) => boolean; show: (term: string) => void };
 };
 
 type Selection = { kind: "profile"; id: string } | { kind: "cast"; key: string } | null;
@@ -41,7 +43,7 @@ function plural(n: number, word: string): string {
 // Everyone in the story: the people who speak in the script, found from
 // their cues, and any profile the writer started by hand. Choosing one opens
 // their profile. Typing in an empty profile is what creates it.
-export function CharactersPanel({ characters, cast, readOnly, onChange }: Props) {
+export function CharactersPanel({ characters, cast, readOnly, onChange, explain }: Props) {
   const [selection, setSelection] = useState<Selection>(() =>
     cast[0] ? { kind: "cast", key: cast[0].key } : characters[0] ? { kind: "profile", id: characters[0].id } : null,
   );
@@ -218,16 +220,32 @@ export function CharactersPanel({ characters, cast, readOnly, onChange }: Props)
                 <legend className="px-1 text-h4">{group.title}</legend>
                 <div className={`grid gap-4 ${i === 0 ? "" : "md:grid-cols-2"}`}>
                   {group.fields.map((field) => (
-                    <label key={field.key} className="flex flex-col gap-1">
-                      <span className="text-label text-text-secondary">{field.label}</span>
+                    <div key={field.key} className="flex flex-col gap-1">
+                      <div className="flex items-center gap-2">
+                        <label htmlFor={`character-${field.key}`} className="text-label text-text-secondary">
+                          {field.label}
+                        </label>
+                        {field.term && explain?.has(field.term) ? (
+                          <button
+                            type="button"
+                            aria-label={`What is ${field.label}?`}
+                            title="Read this term in the glossary"
+                            className="grid size-5 place-items-center rounded-full border border-border-strong text-caption text-text-secondary hover:border-accent hover:text-accent"
+                            onClick={() => explain.show(field.term!)}
+                          >
+                            ?
+                          </button>
+                        ) : null}
+                      </div>
                       <textarea
+                        id={`character-${field.key}`}
                         className={`${inputClass} min-h-16 resize-y [field-sizing:content]`}
                         placeholder={field.hint}
                         value={selectedProfile?.fields[field.key] ?? ""}
                         disabled={readOnly}
                         onChange={(e) => edit({ field: { key: field.key, value: e.target.value } })}
                       />
-                    </label>
+                    </div>
                   ))}
                 </div>
               </fieldset>

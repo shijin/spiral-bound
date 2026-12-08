@@ -5,6 +5,9 @@ import { ScriptEditor } from "./editor/ScriptEditor";
 import { KeystrokeMeter } from "./features/dev/KeystrokeMeter";
 import { CharactersPanel } from "./features/characters/CharactersPanel";
 import { castFromScript } from "./features/characters/characters";
+import { GlossaryPanel, type TermRequest } from "./features/glossary/GlossaryPanel";
+import { findTerm } from "./features/glossary/glossary";
+import { useGlossary } from "./features/glossary/useGlossary";
 import { DraftsPanel } from "./features/drafts/DraftsPanel";
 import { ExportPdfButton } from "./features/export/ExportPdfButton";
 import { usePdfExport } from "./features/export/usePdfExport";
@@ -29,6 +32,9 @@ export default function App() {
     reopenLast: !isSpeedTest,
   });
   const [view, setView] = useState<View>("script");
+  const glossary = useGlossary();
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const [termRequest, setTermRequest] = useState<TermRequest>(null);
   const pdf = usePdfExport(project.snapshot);
   const scriptExport = useScriptExport(project.snapshot);
   // Places in the top bar and status bar that the script editor fills.
@@ -53,7 +59,12 @@ export default function App() {
   return (
     <div className="flex h-screen bg-bg text-text-primary">
       <h1 className="sr-only">{PRODUCT_NAME}</h1>
-      <SideRail view={view} onChange={setView} />
+      <SideRail
+        view={view}
+        onChange={setView}
+        glossaryOpen={glossaryOpen}
+        onToggleGlossary={() => setGlossaryOpen((o) => !o)}
+      />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center gap-4 border-b border-border-subtle bg-bg px-4">
@@ -106,6 +117,14 @@ export default function App() {
                 cast={castFromScript(project.snapshot()?.screenplay.elements ?? [])}
                 readOnly={project.readOnly}
                 onChange={project.setCharacters}
+                explain={{
+                  has: (term) => (glossary.glossary ? findTerm(glossary.glossary.terms, term) !== null : false),
+                  show: (term) => {
+                    const found = glossary.glossary ? findTerm(glossary.glossary.terms, term) : null;
+                    setTermRequest((r) => ({ term: found?.term ?? term, count: (r?.count ?? 0) + 1 }));
+                    setGlossaryOpen(true);
+                  },
+                }}
               />
             ) : null}
             {view === "title" ? <TitlePageEditor value={project.titlePage} onChange={project.setTitlePage} /> : null}
@@ -136,6 +155,15 @@ export default function App() {
             ) : null}
             {isSpeedTest ? <KeystrokeMeter elementCount={contents.screenplay.elements.length} /> : null}
           </main>
+          {glossaryOpen ? (
+            <GlossaryPanel
+              state={glossary.state}
+              request={termRequest}
+              onLoad={(file) => void glossary.load(file)}
+              onRemove={() => void glossary.remove()}
+              onClose={() => setGlossaryOpen(false)}
+            />
+          ) : null}
         </div>
 
         <footer className="flex h-8 shrink-0 items-center gap-5 border-t border-border-subtle bg-bg px-4 text-caption text-text-secondary">

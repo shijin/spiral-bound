@@ -29,11 +29,20 @@ export type StoredFileHandle = {
   name: string;
 };
 
+/** The glossary a student loaded. There is only ever one, with id "main". */
+export type StoredGlossary = {
+  id: "main";
+  fileName: string;
+  loadedAt: string;
+  terms: { term: string; meaning: string; link?: string }[];
+};
+
 export type SpiralDatabase = Dexie & {
   workingCopies: EntityTable<WorkingCopy, "projectId">;
   journal: EntityTable<JournalEntry, "seq">;
   recentProjects: EntityTable<RecentProject, "projectId">;
   fileHandles: EntityTable<StoredFileHandle, "projectId">;
+  glossary: EntityTable<StoredGlossary, "id">;
 };
 
 // A fixed name, not the product name: renaming the product must never orphan
@@ -52,6 +61,9 @@ export function openDatabase(name: string = DATABASE_NAME): SpiralDatabase {
   });
   db.version(2).stores({
     fileHandles: "projectId",
+  });
+  db.version(3).stores({
+    glossary: "id",
   });
   return db;
 }
