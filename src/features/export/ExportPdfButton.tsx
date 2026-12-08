@@ -3,10 +3,10 @@ import { ChevronDownIcon, ExportIcon } from "../../ui/icons";
 import type { ScriptFormat } from "./useScriptExport";
 
 const mainClass =
-  "flex items-center gap-1.5 rounded-l-lg bg-accent px-3 py-1.5 text-label text-bg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
+  "flex h-8 items-center gap-1.5 rounded-l-lg bg-primary pr-3 pl-2.5 text-label font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4";
 const caretClass =
-  "flex items-center rounded-r-lg border-l border-bg/30 bg-accent px-1.5 py-1.5 text-bg hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
-const itemClass = "block w-full rounded-md px-3 py-2 text-left text-label hover:bg-accent-subtle";
+  "flex h-8 items-center rounded-r-lg border-l border-on-primary/25 bg-primary px-1.5 text-on-primary transition-colors duration-150 hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4";
+const itemClass = "block w-full rounded-lg px-3 py-2 text-left text-label transition-colors hover:bg-accent-subtle";
 
 type Props = {
   busy: boolean;
@@ -24,7 +24,7 @@ export function ExportPdfButton({ busy, onExport, onExportScript }: Props) {
 
   return (
     <div
-      className="relative flex"
+      className="relative flex rounded-lg shadow-md shadow-primary/30"
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
       }}
@@ -32,7 +32,7 @@ export function ExportPdfButton({ busy, onExport, onExportScript }: Props) {
         if (e.key === "Escape") setOpen(false);
       }}
     >
-      <button type="button" className={mainClass} disabled={busy} onClick={onExport} title="Export a PDF of the script">
+      <button type="button" className={mainClass} disabled={busy} onClick={onExport}>
         <ExportIcon />
         {busy ? "Making PDF…" : "Export PDF"}
       </button>
@@ -51,7 +51,7 @@ export function ExportPdfButton({ busy, onExport, onExportScript }: Props) {
         <div
           role="menu"
           aria-label="Export formats"
-          className="absolute top-full right-0 z-20 mt-1 w-64 rounded-lg border border-border-strong bg-bg p-1 shadow-lg"
+          className="absolute top-full right-0 z-20 mt-2 w-64 origin-top-right animate-pop-in rounded-xl border border-border-strong bg-bg-elevated p-1 shadow-2xl"
         >
           <button type="button" role="menuitem" className={itemClass} onClick={() => choose("fdx")}>
             Final Draft (.fdx)

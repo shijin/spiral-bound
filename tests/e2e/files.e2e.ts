@@ -122,6 +122,9 @@ test("Open can keep the newer work in the browser instead of the file", async ({
   await page.getByRole("button", { name: "Keep the newer work" }).click();
   await expect(page.locator(".sp-page")).toContainText("Newer words.");
   await expect(status).toContainText("changes not saved");
+  // Opening finishes a moment after the status changes, and a save pressed
+  // before then is ignored. The file buttons come back when it is done.
+  await expect(page.getByRole("button", { name: "Open" })).toBeEnabled();
 
   // The next save writes the newer work into the file that was opened.
   await page.keyboard.press("Control+s");

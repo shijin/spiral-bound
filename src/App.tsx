@@ -23,6 +23,8 @@ import { useProject } from "./features/project/useProject";
 import { MyStories } from "./features/stories/MyStories";
 import { TitlePageEditor } from "./features/titlePage/TitlePageEditor";
 import { SideRail, type View } from "./ui/SideRail";
+import { useCentreOver } from "./ui/useCentreOver";
+import { usePresence } from "./ui/usePresence";
 
 // Temporary. Add ?long to the address to open the feature-length speed test
 // script with the speed readout. The real app screens replace this later.
@@ -44,6 +46,13 @@ export default function App() {
   const [toolbarSlot, setToolbarSlot] = useState<HTMLElement | null>(null);
   const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null);
   const [scenesSlot, setScenesSlot] = useState<HTMLElement | null>(null);
+  // The toolbar sits over the centre of the page, not the centre of the window.
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  const [barLeft, setBarLeft] = useState<HTMLElement | null>(null);
+  const [barRight, setBarRight] = useState<HTMLElement | null>(null);
+  const [pageArea, setPageArea] = useState<HTMLElement | null>(null);
+  const toolbarX = useCentreOver(bar, pageArea, toolbarSlot, barLeft, barRight);
+  const glossaryPanel = usePresence(glossaryOpen);
 
   if (project.state.status === "loading") {
     return <main className="p-4 text-body text-text-secondary">Opening…</main>;
@@ -70,13 +79,23 @@ export default function App() {
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-4 border-b border-border-subtle bg-bg px-4">
-          <div className="flex min-w-40 flex-col">
-            <span className="truncate text-h4">{title}</span>
-            <span className="truncate text-caption text-text-secondary">{details}</span>
+        <header
+          ref={setBar}
+          className="relative z-10 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border-subtle bg-bg px-4"
+        >
+          <div ref={setBarLeft} className="flex max-w-72 min-w-32 flex-col">
+            <span className="truncate text-label font-semibold tracking-wide">{title}</span>
+            <span className="truncate text-micro text-text-tertiary">{details}</span>
           </div>
-          <div ref={setToolbarSlot} className="mx-auto flex justify-center" />
-          <div className="flex items-center gap-2">
+          <div
+            ref={setToolbarSlot}
+            className={
+              "absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 justify-center transition-[left,opacity] duration-300 ease-(--ease-out-soft) " +
+              (toolbarX === null ? "opacity-0" : "opacity-100")
+            }
+            style={{ left: toolbarX ?? "50%" }}
+          />
+          <div ref={setBarRight} className="flex items-center gap-1.5">
             <FileMenu file={project.file} onCommand={onFileCommand} />
             <ExportPdfButton
               busy={pdf.busy}
@@ -96,10 +115,10 @@ export default function App() {
         <div className="flex min-h-0 flex-1">
           {/* The scene cards, filled by the script editor. */}
           <div ref={setScenesSlot} hidden={view !== "script"} className="shrink-0" />
-          <main className="min-h-0 min-w-0 flex-1 overflow-auto bg-desk">
+          <main ref={setPageArea} className="min-h-0 min-w-0 flex-1 overflow-auto bg-desk">
             {/* The editor stays mounted while other views are open, so its
                 text and undo history are kept. */}
-            <div hidden={view !== "script"}>
+            <div hidden={view !== "script"} className="animate-view-in">
               {/* A new key when another file is opened, so the editor starts fresh with its text. */}
               <ScriptEditor
                 key={`${contents.project.id}-${openCount}`}
@@ -119,6 +138,7 @@ export default function App() {
                 onSequencesChange={project.setSequences}
               />
             </div>
+            <div key={view} hidden={view === "script"} className="animate-view-in">
             {view === "characters" ? (
               <CharactersPanel
                 characters={project.characters}
@@ -183,10 +203,12 @@ export default function App() {
                 screenplayOf={project.draftScreenplay}
               />
             ) : null}
+            </div>
             {isSpeedTest ? <KeystrokeMeter elementCount={contents.screenplay.elements.length} /> : null}
           </main>
-          {glossaryOpen ? (
+          {glossaryPanel.mounted ? (
             <GlossaryPanel
+              leaving={glossaryPanel.leaving}
               state={glossary.state}
               request={termRequest}
               onLoad={(file) => void glossary.load(file)}

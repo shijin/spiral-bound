@@ -20,9 +20,14 @@ const initials = PRODUCT_NAME.split(/\s+/)
   .slice(0, 2)
   .toUpperCase();
 
+// The active item gets a lit card, an orange icon and a small bar at the rail's edge.
 const itemClass = (active: boolean) =>
-  "flex w-14 flex-col items-center gap-1 rounded-lg py-2 text-caption transition-colors " +
-  (active ? "bg-rail-card-active text-rail-text [&_svg]:text-highlight" : "text-rail-muted hover:bg-rail-card hover:text-rail-text");
+  "relative flex w-13 flex-col items-center gap-1 rounded-xl py-2 text-micro font-medium transition-all duration-200 ease-(--ease-out-soft) " +
+  "before:absolute before:top-1/2 before:-left-1.5 before:h-0 before:w-[3px] before:-translate-y-1/2 before:rounded-full before:bg-highlight before:transition-all before:duration-300 " +
+  "[&_svg]:size-[1.125rem] [&_svg]:transition-transform [&_svg]:duration-200 " +
+  (active
+    ? "bg-rail-card-active text-rail-text before:h-6 [&_svg]:text-highlight"
+    : "text-rail-muted hover:bg-rail-card hover:text-rail-text hover:[&_svg]:-translate-y-px");
 
 // The dark strip down the left edge: the app's main places, always in reach.
 export function SideRail(props: {
@@ -33,10 +38,10 @@ export function SideRail(props: {
 }) {
   const { view, onChange } = props;
   return (
-    <nav aria-label="Views" className="flex w-16 shrink-0 flex-col items-center gap-1 bg-rail py-3">
+    <nav aria-label="Views" className="flex w-16 shrink-0 flex-col items-center gap-1 border-r border-rail-border bg-rail py-3">
       <div
         aria-hidden="true"
-        className="mb-3 grid size-9 place-items-center rounded-lg bg-highlight text-label font-bold text-rail"
+        className="mb-3 grid size-9 place-items-center rounded-xl bg-highlight text-caption font-extrabold tracking-tight text-white shadow-lg shadow-highlight/40"
       >
         {initials}
       </div>

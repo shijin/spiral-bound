@@ -12,6 +12,8 @@ type Props = {
   onLoad: (file: File) => void;
   onRemove: () => void;
   onClose: () => void;
+  /** True while the panel plays its closing animation. */
+  leaving?: boolean;
 };
 
 const buttonClass =
@@ -39,7 +41,7 @@ function LoadButton({ text, onLoad }: { text: string; onLoad: (file: File) => vo
 
 // The mentor's terms, kept open beside the script so a writer can check one
 // without leaving the page they are on.
-export function GlossaryPanel({ state, request, onLoad, onRemove, onClose }: Props) {
+export function GlossaryPanel({ state, request, onLoad, onRemove, onClose, leaving = false }: Props) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const list = useRef<HTMLUListElement>(null);
@@ -71,7 +73,13 @@ export function GlossaryPanel({ state, request, onLoad, onRemove, onClose }: Pro
   const shown: GlossaryTerm[] = glossary ? searchTerms(glossary.terms, query) : [];
 
   return (
-    <aside aria-label="Glossary" className="flex w-96 shrink-0 flex-col border-l border-border-subtle bg-bg">
+    <aside
+      aria-label="Glossary"
+      className={
+        "flex w-96 shrink-0 flex-col border-l border-border-subtle bg-bg shadow-[-16px_0_40px_-20px_rgb(0_0_0/0.35)] " +
+        (leaving ? "pointer-events-none animate-drawer-out" : "animate-drawer-in")
+      }
+    >
       <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
         <h2 className="text-h4">Glossary</h2>
         <button
@@ -121,16 +129,26 @@ export function GlossaryPanel({ state, request, onLoad, onRemove, onClose }: Pro
                     type="button"
                     aria-expanded={expanded}
                     aria-controls={id}
-                    className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-2 text-left text-label text-text-primary hover:bg-bg-sunken"
+                    className={
+                      "flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-label transition-colors duration-150 hover:bg-bg-sunken " +
+                      (expanded ? "text-accent" : "text-text-primary")
+                    }
                     onClick={() => toggle(t.term)}
                   >
                     {t.term}
-                    <span aria-hidden="true" className="text-text-tertiary">
-                      {expanded ? "−" : "+"}
+                    {/* A plus that turns into a cross when the term is open. */}
+                    <span
+                      aria-hidden="true"
+                      className={
+                        "grid size-5 place-items-center text-body leading-none transition-transform duration-300 ease-(--ease-out-soft) " +
+                        (expanded ? "rotate-45 text-accent" : "text-text-tertiary")
+                      }
+                    >
+                      +
                     </span>
                   </button>
                   {expanded ? (
-                    <div id={id} className="px-2 pb-3 text-body whitespace-pre-line text-text-secondary">
+                    <div id={id} className="animate-reveal px-2 pb-3 text-meta whitespace-pre-line text-text-secondary">
                       {t.meaning}
                       {t.link ? (
                         <a

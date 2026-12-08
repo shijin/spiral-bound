@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import type { FileState } from "./useProject";
 import { fileCommandFor, type FileCommand } from "./fileShortcuts";
-import { OpenIcon, SaveIcon } from "../../ui/icons";
+import { OpenIcon, SaveAsIcon, SaveIcon } from "../../ui/icons";
+import { Tip } from "../../ui/Tip";
 
 type Props = {
   file: FileState;
@@ -9,7 +10,7 @@ type Props = {
 };
 
 const buttonClass =
-  "flex items-center gap-1.5 rounded-lg border border-border-strong bg-bg-elevated px-3 py-1.5 text-label hover:bg-accent-subtle disabled:cursor-not-allowed disabled:opacity-50";
+  "group/tip relative grid size-8 place-items-center rounded-lg border border-border-subtle bg-bg-elevated text-text-secondary transition-colors duration-150 hover:border-border-strong hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50";
 
 function time(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -35,23 +36,24 @@ export function FileMenu({ file, onCommand }: Props) {
   }, []);
 
   return (
-    <div className="flex items-center gap-2">
-      <button type="button" className={buttonClass} disabled={file.busy} onClick={() => onCommand("open")} title="Open (Ctrl+O)">
+    <div className="flex items-center gap-1.5">
+      <button type="button" aria-label="Open" className={buttonClass} disabled={file.busy} onClick={() => onCommand("open")}>
         <OpenIcon />
-        Open
+        <Tip label="Open a file" keys="Ctrl+O" align="end" />
       </button>
-      <button type="button" className={buttonClass} disabled={file.busy} onClick={() => onCommand("save")} title="Save (Ctrl+S)">
+      <button type="button" aria-label="Save" className={buttonClass} disabled={file.busy} onClick={() => onCommand("save")}>
         <SaveIcon />
-        Save
+        <Tip label="Save" keys="Ctrl+S" align="end" />
       </button>
       <button
         type="button"
+        aria-label="Save As"
         className={buttonClass}
         disabled={file.busy}
         onClick={() => onCommand("save-as")}
-        title="Save As (Ctrl+Shift+S)"
       >
-        Save As
+        <SaveAsIcon />
+        <Tip label="Save as a new file" keys="Ctrl+Shift+S" align="end" />
       </button>
     </div>
   );

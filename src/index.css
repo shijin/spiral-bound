@@ -58,6 +58,10 @@
   --color-scene-ext: #33c48d;
   --color-scene-other: #a06bff;
 
+  /* Pure black and white, for tooltips, shadows and text on the orange logo. */
+  --color-black: #000000;
+  --color-white: #ffffff;
+
   /* Colours a writer can give a scene card. Bright enough to read on light and dark cards. */
   --color-card-red: #e06c75;
   --color-card-orange: #e39b5b;
@@ -85,9 +89,41 @@
   --text-meta--line-height: 1.25rem;
   --text-caption: 0.75rem;
   --text-caption--line-height: 1rem;
+  /* Small labels under the rail icons. */
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 0.875rem;
   --text-label: 0.8125rem;
   --text-label--line-height: 1rem;
   --text-label--font-weight: 500;
+
+  /* Motion. Short and soft: things arrive, they do not bounce. */
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-view-in: view-in 260ms var(--ease-out-soft) both;
+  --animate-drawer-in: drawer-in 280ms var(--ease-out-soft) both;
+  --animate-drawer-out: drawer-out 180ms ease-in both;
+  --animate-pop-in: pop-in 160ms var(--ease-out-soft) both;
+  --animate-reveal: reveal 220ms var(--ease-out-soft) both;
+
+  @keyframes view-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes drawer-in {
+    from { opacity: 0; transform: translateX(24px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes drawer-out {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: translateX(24px); }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes reveal {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: none; }
+  }
 }
 
 /* Dark values override the same token names, so components never need dark: variants. */
@@ -139,5 +175,15 @@
 
   ::selection {
     background: color-mix(in srgb, var(--color-accent) 30%, transparent);
+  }
+}
+/* Writers who ask their computer for less motion get almost none. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
   }
 }

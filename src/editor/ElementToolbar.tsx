@@ -13,6 +13,7 @@ import {
   ShotIcon,
   TransitionIcon,
 } from "../ui/icons";
+import { Tip } from "../ui/Tip";
 
 const ELEMENT_ICONS: Record<ElementType, () => ReactNode> = {
   sceneHeading: SceneIcon,
@@ -59,13 +60,23 @@ export function ElementToolbar({ editor, readOnly = false }: Props) {
     editor,
     selector: ({ editor: e }) => e?.state.selection.$from.parent.type.name ?? null,
   });
+  const index = ELEMENT_TYPES.indexOf(current as ElementType);
 
   return (
     <div
       role="toolbar"
       aria-label="Screenplay elements"
-      className="relative flex items-center gap-0.5 rounded-xl bg-bg-sunken p-1"
+      className="relative flex items-center gap-0.5 rounded-xl border border-border-subtle bg-bg-sunken p-1 shadow-lg shadow-black/10"
     >
+      {/* One soft marker that glides to the element the cursor is in. */}
+      <span
+        aria-hidden="true"
+        className={
+          "pointer-events-none absolute top-1 left-1 h-8 w-9 rounded-lg bg-accent-subtle transition-[translate,opacity] duration-300 ease-(--ease-out-soft) " +
+          (index < 0 ? "opacity-0" : "opacity-100")
+        }
+        style={{ translate: `${Math.max(index, 0) * 2.375}rem 0` }}
+      />
       {ELEMENT_TYPES.map((type) => {
         const active = current === type;
         const ElementIcon = ELEMENT_ICONS[type];
@@ -73,7 +84,8 @@ export function ElementToolbar({ editor, readOnly = false }: Props) {
           <button
             key={type}
             type="button"
-            title={`${HINTS[type]} (${showKeys(ELEMENT_SHORTCUTS[type])})`}
+            aria-label={LABELS[type]}
+            aria-description={HINTS[type]}
             aria-pressed={active}
             disabled={!editor || readOnly}
             // Keep focus in the page so the cursor does not jump away.
@@ -84,40 +96,41 @@ export function ElementToolbar({ editor, readOnly = false }: Props) {
               editor.view.focus();
             }}
             className={
-              "flex w-16 flex-col items-center gap-0.5 rounded-lg py-1 text-caption transition-colors disabled:opacity-40 " +
-              (active
-                ? "bg-bg-elevated font-semibold text-accent shadow-sm"
-                : "text-text-secondary hover:bg-bg-elevated hover:text-text-primary")
+              "group/tip relative grid h-8 w-9 place-items-center rounded-lg transition-colors duration-150 disabled:opacity-40 " +
+              (active ? "text-accent" : "text-text-secondary hover:bg-bg-elevated hover:text-text-primary")
             }
           >
             <ElementIcon />
-            {LABELS[type]}
+            <Tip label={LABELS[type]} keys={showKeys(ELEMENT_SHORTCUTS[type])} />
           </button>
         );
       })}
-      <span className="mx-1 h-8 w-px bg-border-strong" aria-hidden="true" />
+      <span className="mx-1 h-5 w-px bg-border-strong" aria-hidden="true" />
       <button
         type="button"
+        aria-label="Keys"
         aria-expanded={helpOpen}
-        title="Keyboard shortcuts"
         onClick={() => setHelpOpen((open) => !open)}
-        className="flex w-14 flex-col items-center gap-0.5 rounded-lg py-1 text-caption text-text-secondary hover:bg-bg-elevated hover:text-text-primary"
+        className={
+          "group/tip relative grid h-8 w-9 place-items-center rounded-lg transition-colors duration-150 hover:bg-bg-elevated hover:text-text-primary " +
+          (helpOpen ? "bg-bg-elevated text-text-primary" : "text-text-secondary")
+        }
       >
         <KeysIcon />
-        Keys
+        <Tip label="Keyboard shortcuts" />
       </button>
       {helpOpen ? (
         <div
           role="dialog"
           aria-label="Keyboard shortcuts"
-          className="absolute top-full right-0 z-20 mt-2 w-96 rounded-lg border border-border-strong bg-bg-elevated p-3 shadow-lg"
+          className="absolute top-full right-0 z-20 mt-2 w-96 origin-top-right animate-pop-in rounded-xl border border-border-strong bg-bg-elevated p-3 shadow-2xl"
         >
           <table className="w-full text-caption">
             <tbody>
               {KEY_HELP.map((k) => (
                 <tr key={k.keys}>
-                  <td className="py-0.5 pr-3 font-semibold whitespace-nowrap">{k.keys}</td>
-                  <td className="py-0.5 text-text-secondary">{k.does}</td>
+                  <td className="py-1 pr-3 font-semibold whitespace-nowrap">{k.keys}</td>
+                  <td className="py-1 text-text-secondary">{k.does}</td>
                 </tr>
               ))}
             </tbody>

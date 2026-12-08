@@ -142,8 +142,10 @@ export function SceneCards({
           aria-current={active ? "true" : undefined}
           onClick={() => onPick(card)}
           className={
-            "relative flex w-full flex-col gap-1 overflow-hidden rounded-md py-2 pr-10 pl-4 text-left transition-colors " +
-            (active ? "bg-rail-card-active ring-1 ring-highlight" : "bg-rail-card hover:bg-rail-card-active")
+            "relative flex w-full flex-col gap-1 overflow-hidden rounded-xl border py-2.5 pr-10 pl-4 text-left transition-all duration-200 ease-(--ease-out-soft) " +
+            (active
+              ? "border-highlight bg-rail-card-active shadow-[0_0_0_3px] shadow-highlight/15"
+              : "border-rail-border bg-rail-card hover:-translate-y-px hover:border-rail-muted/40 hover:bg-rail-card-active hover:shadow-lg hover:shadow-black/20")
           }
         >
           <span

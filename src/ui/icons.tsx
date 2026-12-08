@@ -145,3 +145,9 @@ export const PencilIcon = () => (
     <path d="M13.5 6.5l4 4" />
   </Icon>
 );
+export const SaveAsIcon = () => (
+  <Icon>
+    <path d="M14 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h10l4 4v5" />
+    <path d="M8 3v5h7M18 15v6M15 18h6" />
+  </Icon>
+);
