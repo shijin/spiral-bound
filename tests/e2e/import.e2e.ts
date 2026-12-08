@@ -44,3 +44,20 @@ test("import a Final Draft script as a new script", async ({ page }) => {
   await page.getByRole("button", { name: "My Stories" }).click();
   await expect(page.getByRole("region", { name: "Recent scripts" }).getByRole("button", { name: /Tide Line/ })).toBeVisible();
 });
+
+test("import a Fountain script", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "My Stories" }).click();
+  const fountain = "Title: River Song\n\nEXT. RIVER - DAWN\n\nMist on the water.\n\nMEERA\nIt is time.\n";
+  await page.getByLabel("Script file to import").setInputFiles({
+    name: "river-song.fountain",
+    mimeType: "text/plain",
+    buffer: Buffer.from(fountain, "utf8"),
+  });
+  const script = page.locator(".sp-page").first();
+  await expect(script).toContainText("Mist on the water.");
+  await expect(script.locator("p.sp-sceneHeading")).toHaveText("EXT. RIVER - DAWN");
+  await expect(script.locator("p.sp-character")).toHaveText("MEERA");
+  await expect(script.locator("p.sp-dialogue")).toHaveText("It is time.");
+  await expect(page.getByText('Imported "River Song": 1 scene.')).toBeVisible();
+});

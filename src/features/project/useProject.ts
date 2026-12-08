@@ -23,6 +23,7 @@ import {
 import type { Screenplay } from "../../core/model/screenplay";
 import { Autosaver } from "./autosaver";
 import { describeImport, readFdx } from "../import/fdx";
+import { readFountain } from "../import/fountain";
 import { makeImportedProject, makeNewProject, type NewProjectOptions } from "./newProject";
 import { lockProject } from "../../platform/locks/projectLock";
 import {
@@ -449,12 +450,14 @@ export function useProject({ makeNew, reopenLast }: Options) {
     [runExclusive, showStored],
   );
 
-  /** Brings in a script saved by another app (Final Draft .fdx) as a new project. */
+  /** Brings in a script saved by another app (Final Draft .fdx or Fountain) as a new project. */
   const importScript = useCallback(
     (picked: File) =>
       runExclusive(async () => {
         await saver.current?.flush();
-        const read = readFdx(await picked.text());
+        const text = await picked.text();
+        // Final Draft files are XML; anything else is read as Fountain, which is plain text.
+        const read = /\.fdx$/i.test(picked.name) || text.trimStart().startsWith("<") ? readFdx(text) : readFountain(text);
         if (!read.ok) return setNotice(read.error.message);
         const now = new Date().toISOString();
         const contents = makeImportedProject(read.value, picked.name.replace(/\.[^.]+$/, ""), now);

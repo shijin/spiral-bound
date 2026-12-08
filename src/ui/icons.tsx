@@ -108,3 +108,8 @@ export const ShotIcon = () => (
     <path d="M15 10l6-3v10l-6-3" />
   </Icon>
 );
+export const ChevronDownIcon = () => (
+  <Icon>
+    <path d="M6 9l6 6 6-6" />
+  </Icon>
+);

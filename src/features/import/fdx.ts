@@ -24,7 +24,7 @@ export type ImportedScript = {
   report: ImportReport;
 };
 
-export type ImportError = { kind: "not-fdx"; message: string };
+export type ImportError = { kind: "not-a-script"; message: string };
 
 const TYPES: Record<string, ElementType> = {
   "Scene Heading": "sceneHeading",
@@ -63,7 +63,7 @@ export function readFdx(xml: string, mode: NumberMode = "lock"): Result<Imported
   const doc = new DOMParser().parseFromString(xml, "application/xml");
   const root = doc.documentElement;
   if (doc.getElementsByTagName("parsererror").length > 0 || root.localName !== "FinalDraft") {
-    return err({ kind: "not-fdx", message: "This is not a Final Draft (.fdx) script, or the file is damaged." });
+    return err({ kind: "not-a-script", message: "This is not a Final Draft (.fdx) script, or the file is damaged." });
   }
 
   const unknown = new Set<string>();
@@ -88,7 +88,7 @@ export function readFdx(xml: string, mode: NumberMode = "lock"): Result<Imported
   const { lines: cleaned, report } = cleanUpImport(lines, mode);
   const elements = cleaned.map((l) => ({ id: newId(), ...l }));
   if (elements.length === 0) {
-    return err({ kind: "not-fdx", message: "This Final Draft file has no script in it." });
+    return err({ kind: "not-a-script", message: "This Final Draft file has no script in it." });
   }
 
   const width = Number(child(child(root, "PageLayout"), "PageSize")?.getAttribute("Width"));
@@ -151,7 +151,7 @@ export function readTitlePage(content: Element | undefined): TitlePage {
 
 /** One plain message for the writer about what the import changed. */
 export function describeImport(title: string, report: ImportReport): string {
-  const parts = [`Imported "${title}": ${report.scenes} scenes.`];
+  const parts = [`Imported "${title}": ${report.scenes} ${report.scenes === 1 ? "scene" : "scenes"}.`];
   if (report.headingsFromAction > 0) {
     parts.push(`${report.headingsFromAction} scene headings typed as action are now scene headings.`);
   }
@@ -160,6 +160,9 @@ export function describeImport(title: string, report: ImportReport): string {
     parts.push(`${report.numbersAdded.length} scenes had no number of their own and got a lettered one, like ${example}.`);
   }
   if (report.cuesFixed > 0) parts.push(`${report.cuesFixed} character names lost a colon at the end.`);
+  if (report.dialogueJoined > 0) {
+    parts.push(`${report.dialogueJoined} speeches broken over two lines were joined, so they wrap properly.`);
+  }
   if (report.dualDialogue > 0) {
     parts.push(`Dual dialogue is not supported yet, so ${report.dualDialogue} side-by-side speeches now come one after the other.`);
   }

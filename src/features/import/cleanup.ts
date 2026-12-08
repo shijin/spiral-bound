@@ -10,6 +10,8 @@ export type ImportedLine = {
   content: TextRun[];
   /** A scene number the other app stored apart from the text. */
   number?: string;
+  /** The other app marked this type on purpose, so it is never guessed again. */
+  forced?: boolean;
 };
 
 /**
@@ -29,6 +31,8 @@ export type CleanupReport = {
   numbersAdded: { heading: string; number: string }[];
   /** Character names that ended in a colon, like "ARJUN:". */
   cuesFixed: number;
+  /** Speeches split over several dialogue lines, joined back into one. */
+  dialogueJoined: number;
 };
 
 export type CleanedLine = {
@@ -120,7 +124,7 @@ function nextLetter(base: string, used: Set<string>): string {
  * page layout adds the blank lines itself.
  */
 export function cleanUpImport(lines: readonly ImportedLine[], mode: NumberMode): { lines: CleanedLine[]; report: CleanupReport } {
-  const report: CleanupReport = { headingsFromAction: 0, numbersFound: 0, numbersAdded: [], cuesFixed: 0 };
+  const report: CleanupReport = { headingsFromAction: 0, numbersFound: 0, numbersAdded: [], cuesFixed: 0, dialogueJoined: 0 };
   const cleaned: (CleanedLine & { typed?: string })[] = [];
 
   for (const line of lines) {
@@ -128,7 +132,7 @@ export function cleanUpImport(lines: readonly ImportedLine[], mode: NumberMode):
     let text = lineText(content);
     if (!text) continue;
     let type = line.type;
-    if (type === "action" && looksLikeHeading(text)) {
+    if (type === "action" && !line.forced && looksLikeHeading(text)) {
       type = "sceneHeading";
       report.headingsFromAction++;
     }
@@ -146,6 +150,14 @@ export function cleanUpImport(lines: readonly ImportedLine[], mode: NumberMode):
         content = dropChars(content, match[0].length, true);
         report.numbersFound++;
       }
+    }
+    // A speech broken over two dialogue lines (a hard return mid-sentence) becomes one,
+    // so the page wraps it properly.
+    const previous = cleaned.at(-1);
+    if (type === "dialogue" && previous?.type === "dialogue") {
+      previous.content = tidyRuns([...previous.content, { text: " " }, ...content]);
+      report.dialogueJoined++;
+      continue;
     }
     cleaned.push({ type, content, ...(typed ? { typed } : {}) });
   }

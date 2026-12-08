@@ -88,16 +88,16 @@ export function MyStories({ currentProjectId, busy, loadRecent, onCreate, onOpen
           <h2 className="text-h2">Bring in a script</h2>
           <p className="text-body text-text-secondary">
             From WriterSolo, WriterDuet, Final Draft, Fade In or Highland: save or export it there as a Final Draft
-            (.fdx) file, then import it here. It opens as a new script; the original file is not changed.
+            (.fdx) or Fountain file, then import it here. It opens as a new script; the original file is not changed.
           </p>
           <div>
             <button type="button" className={buttonClass} disabled={busy} onClick={() => importInput.current?.click()}>
-              Import a Final Draft file (.fdx)…
+              Import a script (.fdx or .fountain)…
             </button>
             <input
               ref={importInput}
               type="file"
-              accept=".fdx"
+              accept=".fdx,.fountain,.spmd,.txt"
               aria-label="Script file to import"
               className="hidden"
               onChange={(e) => {

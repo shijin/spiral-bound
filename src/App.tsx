@@ -6,6 +6,7 @@ import { KeystrokeMeter } from "./features/dev/KeystrokeMeter";
 import { DraftsPanel } from "./features/drafts/DraftsPanel";
 import { ExportPdfButton } from "./features/export/ExportPdfButton";
 import { usePdfExport } from "./features/export/usePdfExport";
+import { useScriptExport } from "./features/export/useScriptExport";
 import { makeDevProject } from "./features/project/devProject";
 import { FileMenu, FileNotice, FileStatus } from "./features/project/FileMenu";
 import { LockedBanner, NewerWorkPrompt } from "./features/project/SafetyBanners";
@@ -27,6 +28,7 @@ export default function App() {
   });
   const [view, setView] = useState<View>("script");
   const pdf = usePdfExport(project.snapshot);
+  const scriptExport = useScriptExport(project.snapshot);
   // Places in the top bar and status bar that the script editor fills.
   const [toolbarSlot, setToolbarSlot] = useState<HTMLElement | null>(null);
   const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null);
@@ -60,13 +62,18 @@ export default function App() {
           <div ref={setToolbarSlot} className="mx-auto flex justify-center" />
           <div className="flex items-center gap-2">
             <FileMenu file={project.file} onCommand={onFileCommand} />
-            <ExportPdfButton busy={pdf.busy} onExport={() => void pdf.exportPdf()} />
+            <ExportPdfButton
+              busy={pdf.busy}
+              onExport={() => void pdf.exportPdf()}
+              onExportScript={(format) => void scriptExport.exportScript(format)}
+            />
           </div>
         </header>
 
         {project.newerWork ? <NewerWorkPrompt question={project.newerWork} onChoose={project.chooseNewerWork} /> : null}
         {project.readOnly ? <LockedBanner onRetry={project.retryLock} /> : null}
         {pdf.error ? <FileNotice message={pdf.error} onDismiss={pdf.dismissError} /> : null}
+        {scriptExport.error ? <FileNotice message={scriptExport.error} onDismiss={scriptExport.dismissError} /> : null}
         {project.notice ? <FileNotice message={project.notice} onDismiss={project.dismissNotice} /> : null}
         {restoredFrom ? <RestoredBanner from={restoredFrom} onDismiss={project.dismissRestored} /> : null}
 
