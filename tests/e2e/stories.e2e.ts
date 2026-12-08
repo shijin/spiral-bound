@@ -23,12 +23,12 @@ test("start a new script, switch between scripts, and come back to the last one"
   // Both scripts are listed, and each opens with its own text.
   await page.getByRole("button", { name: "My Stories" }).click();
   const recent = page.getByRole("region", { name: "Recent scripts" });
-  await expect(recent.getByRole("button", { name: /Night Crossing/ })).toBeVisible();
-  await recent.getByRole("button", { name: /The Last Ferry/ }).click();
+  await expect(recent.getByRole("button", { name: /^Night Crossing/ })).toBeVisible();
+  await recent.getByRole("button", { name: /^The Last Ferry/ }).click();
   await expect(script).toContainText("Ferry notes.");
 
   await page.getByRole("button", { name: "My Stories" }).click();
-  await recent.getByRole("button", { name: /Night Crossing/ }).click();
+  await recent.getByRole("button", { name: /^Night Crossing/ }).click();
   await expect(script).toContainText("INT. BOATHOUSE - NIGHT");
 
   // Opening the app again brings back the script used last.

@@ -68,3 +68,24 @@ export function touchRecentProject(
 export function listRecentProjects(db: SpiralDatabase, limit = 20): Promise<Result<RecentProject[], StorageError>> {
   return attempt(() => db.recentProjects.orderBy("openedAt").reverse().limit(limit).toArray());
 }
+/** Changes the title shown in My Stories without moving the script up the list. */
+export function renameRecentProject(db: SpiralDatabase, projectId: string, title: string): Promise<Result<void, StorageError>> {
+  return attempt(async () => {
+    await db.recentProjects.update(projectId, { title });
+  });
+}
+
+/**
+ * Forgets a script in this browser: its working copy, typing journal, place
+ * in My Stories and remembered file. A file saved on the computer is not touched.
+ */
+export function removeStoredProject(db: SpiralDatabase, projectId: string): Promise<Result<void, StorageError>> {
+  return attempt(() =>
+    db.transaction("rw", [db.workingCopies, db.journal, db.recentProjects, db.fileHandles], async () => {
+      await db.workingCopies.delete(projectId);
+      await db.journal.where("projectId").equals(projectId).delete();
+      await db.recentProjects.delete(projectId);
+      await db.fileHandles.delete(projectId);
+    }),
+  );
+}

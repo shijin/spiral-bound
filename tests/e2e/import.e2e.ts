@@ -42,7 +42,7 @@ test("import a Final Draft script as a new script", async ({ page }) => {
   await page.reload();
   await expect(page.locator(".sp-page").first()).toContainText("The ferry drifts.");
   await page.getByRole("button", { name: "My Stories" }).click();
-  await expect(page.getByRole("region", { name: "Recent scripts" }).getByRole("button", { name: /Tide Line/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Recent scripts" }).getByRole("button", { name: /^Tide Line/ })).toBeVisible();
 });
 
 test("import a Fountain script", async ({ page }) => {

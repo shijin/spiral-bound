@@ -166,6 +166,9 @@ export default function App() {
                 onOpenRecent={(id) => void project.openStored(id).then(() => setView("script"))}
                 onOpenFile={() => onFileCommand("open")}
                 onImport={(picked) => void project.importScript(picked).then(() => setView("script"))}
+                onRename={project.renameStory}
+                onDuplicate={project.duplicateStory}
+                onRemove={project.removeStory}
               />
             ) : null}
             {view === "drafts" ? (

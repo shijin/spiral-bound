@@ -10,6 +10,8 @@ import {
   listRecentProjects,
   loadWorkingCopy,
   markSavedToFile,
+  removeStoredProject,
+  renameRecentProject,
   saveWorkingCopy,
   touchRecentProject,
 } from "./workingCopy";
@@ -84,5 +86,35 @@ describe("recent projects", () => {
     await touchRecentProject(db, { projectId: "b", title: "Newer" }, at(2));
     const recent = await listRecentProjects(db);
     expect(recent.ok && recent.value.map((p) => p.title)).toEqual(["Newer", "Older"]);
+  });
+});
+describe("managing stored scripts", () => {
+  it("renames in the list without changing its place", async () => {
+    await touchRecentProject(db, { projectId: "a", title: "Old" }, at(1));
+    await touchRecentProject(db, { projectId: "b", title: "Other" }, at(2));
+    await renameRecentProject(db, "a", "New");
+    const list = await listRecentProjects(db);
+    expect(list.ok && list.value.map((r) => [r.projectId, r.title, r.openedAt])).toEqual([
+      ["b", "Other", at(2)],
+      ["a", "New", at(1)],
+    ]);
+  });
+
+  it("removes everything kept for one script, and nothing of another", async () => {
+    const one = makeSampleContents();
+    const two = { ...makeSampleContents(), project: { ...makeSampleContents().project, id: newId() } };
+    await saveWorkingCopy(db, one, at(1));
+    await saveWorkingCopy(db, two, at(2));
+    await touchRecentProject(db, { projectId: one.project.id, title: "One" }, at(1));
+    await touchRecentProject(db, { projectId: two.project.id, title: "Two" }, at(2));
+    expect((await removeStoredProject(db, one.project.id)).ok).toBe(true);
+    const gone = await loadWorkingCopy(db, one.project.id);
+    expect(gone.ok && gone.value).toBeNull();
+    const journal = await listJournal(db, one.project.id);
+    expect(journal.ok && journal.value).toEqual([]);
+    const kept = await loadWorkingCopy(db, two.project.id);
+    expect(kept.ok && kept.value?.projectId).toBe(two.project.id);
+    const list = await listRecentProjects(db);
+    expect(list.ok && list.value.map((r) => r.title)).toEqual(["Two"]);
   });
 });

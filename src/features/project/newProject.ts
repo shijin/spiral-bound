@@ -50,3 +50,19 @@ export function makeImportedProject(
     otherEntries: new Map(),
   };
 }
+
+/** A copy of a script as a separate project, with its own id, so the two never mix. */
+export function duplicateProject(contents: ProjectContents, title: string, now: string): ProjectContents {
+  const copy = retitleProject(contents, title, now);
+  return { ...copy, project: { ...copy.project, id: newId(), createdAt: now } };
+}
+
+/** Gives a script a new title, on its title page too, since that is the title the writer sees. */
+export function retitleProject(contents: ProjectContents, title: string, now: string): ProjectContents {
+  const clean = title.trim() || "Untitled";
+  return {
+    ...contents,
+    project: { ...contents.project, title: clean, updatedAt: now },
+    screenplay: { ...contents.screenplay, titlePage: { ...contents.screenplay.titlePage, title: clean } },
+  };
+}

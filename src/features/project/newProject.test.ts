@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readProjectFile } from "../../core/format/read";
 import { writeProjectFile } from "../../core/format/write";
-import { makeImportedProject, makeNewProject } from "./newProject";
+import { duplicateProject, makeImportedProject, makeNewProject, retitleProject } from "./newProject";
 
 const now = "2026-12-07T15:00:00.000Z";
 
@@ -50,5 +50,29 @@ describe("makeImportedProject", () => {
     expect(makeImportedProject({ screenplay: untitled, pageSpec: "us-letter", sceneNumbers: "off" }, "my-script", now).project.title).toBe(
       "my-script",
     );
+  });
+});
+
+describe("duplicating and renaming", () => {
+  it("a copy gets its own id and title but keeps the script, drafts and notes", () => {
+    const original = {
+      ...makeNewProject({ title: "Night Crossing", pageSpec: "a4" }, now),
+      otherEntries: new Map<string, unknown>([["notes/notes.json", { items: [] }]]),
+    };
+    const later = "2026-12-08T06:00:00.000Z";
+    const copy = duplicateProject(original, "Night Crossing (copy)", later);
+    expect(copy.project.id).not.toBe(original.project.id);
+    expect(copy.project).toMatchObject({ title: "Night Crossing (copy)", createdAt: later, updatedAt: later });
+    expect(copy.screenplay.titlePage.title).toBe("Night Crossing (copy)");
+    expect(copy.screenplay.elements).toBe(original.screenplay.elements);
+    expect(copy.otherEntries.get("notes/notes.json")).toEqual({ items: [] });
+  });
+
+  it("renaming changes the title page and falls back to Untitled", () => {
+    const original = makeNewProject({ title: "Old", pageSpec: "us-letter" }, now);
+    const renamed = retitleProject(original, "  ", now);
+    expect(renamed.project.title).toBe("Untitled");
+    expect(renamed.screenplay.titlePage.title).toBe("Untitled");
+    expect(renamed.project.id).toBe(original.project.id);
   });
 });

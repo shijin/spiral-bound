@@ -9,6 +9,8 @@ import {
   hasUnsavedChanges,
   listRecentProjects,
   loadWorkingCopy,
+  removeStoredProject,
+  renameRecentProject,
   saveWorkingCopy,
   touchRecentProject,
 } from "../../platform/storage/workingCopy";
@@ -25,7 +27,7 @@ import type { Screenplay } from "../../core/model/screenplay";
 import { Autosaver } from "./autosaver";
 import { describeImport, readFdx } from "../import/fdx";
 import { readFountain } from "../import/fountain";
-import { makeImportedProject, makeNewProject, type NewProjectOptions } from "./newProject";
+import { duplicateProject, makeImportedProject, makeNewProject, retitleProject, type NewProjectOptions } from "./newProject";
 import { lockProject } from "../../platform/locks/projectLock";
 import { readCharacters, writeCharacters, type Character } from "../characters/characters";
 import { changeSceneMeta, readSceneMeta, writeSceneMeta, type CardColor, type SceneMeta } from "../../editor/scenes/sceneMeta";
@@ -73,9 +75,18 @@ function displayTitle(contents: ProjectContents): string {
   return contents.screenplay.titlePage.title?.trim() || contents.project.title || "Untitled";
 }
 
+// Awaited by every action, so My Stories never reads the list before it is up to date.
 function rememberRecent(contents: ProjectContents, now = new Date().toISOString()) {
   return touchRecentProject(db, { projectId: contents.project.id, title: displayTitle(contents) }, now);
 }
+
+/** A script in My Stories, with what the list shows about it. */
+export type StoryListItem = RecentProject & {
+  /** When it was last changed in this browser. */
+  changedAt: string | null;
+  /** False when it has changes no file has. */
+  savedToFile: boolean;
+};
 
 export type SaveState =
   | { kind: "idle" }
@@ -286,7 +297,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
       }
       const result = await saveWorkingCopy(db, contents, now);
       setSave(result.ok ? { kind: "saved", at: now } : { kind: "failed", message: result.error.message });
-      if (result.ok && remembersRecent.current) void rememberRecent(contents, now);
+      if (result.ok && remembersRecent.current) await rememberRecent(contents, now);
     });
     saver.current = autosaver;
 
@@ -436,7 +447,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
         setNotice(null);
         setFile({ name: chosen.name, savedAt: now, changed: false, busy: true });
         setSave({ kind: "saved", at: now });
-        void rememberRecent(result.value, now);
+        await rememberRecent(result.value, now);
       }),
     [current, runExclusive],
   );
@@ -470,7 +481,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
             }
             setFile({ name: picked.value.target.name, savedAt: opened.value.savedAt, changed: true, busy: true });
             setNotice(null);
-            void rememberRecent(copy.contents, now);
+            await rememberRecent(copy.contents, now);
             return;
           }
           contents = await keepBrowserWorkAsDraft(contents, copy.contents.screenplay, now);
@@ -482,7 +493,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
         setFile({ name: picked.value.target.name, savedAt: now, changed: false, busy: true });
         setSave({ kind: "idle" });
         show(contents, null);
-        void rememberRecent(contents, now);
+        await rememberRecent(contents, now);
         const problems = opened.value.problems.join(" ");
         const storeProblem = stored.ok ? "" : fileErrorMessage(stored.error);
         const kept = contents === opened.value.contents ? "" : "The newer work from this browser is kept in Drafts.";
@@ -503,7 +514,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
         if (!lookup.found) return setNotice("That script is no longer stored in this browser. Open its file instead.");
         showStored(lookup.found, false);
         setNotice(null);
-        void rememberRecent(lookup.found.contents);
+        await rememberRecent(lookup.found.contents);
       }),
     [runExclusive, showStored],
   );
@@ -519,7 +530,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
         if (!stored.ok) return setNotice(`The new script could not be stored in this browser: ${stored.error.message}`);
         showStored({ contents, copy: null, target: null }, false);
         setNotice(null);
-        void rememberRecent(contents, now);
+        await rememberRecent(contents, now);
       }),
     [runExclusive, showStored],
   );
@@ -539,15 +550,76 @@ export function useProject({ makeNew, reopenLast }: Options) {
         if (!stored.ok) return setNotice(`The script could not be stored in this browser: ${stored.error.message}`);
         showStored({ contents, copy: null, target: null }, false);
         setNotice(describeImport(contents.project.title, read.value.report));
-        void rememberRecent(contents, now);
+        await rememberRecent(contents, now);
       }),
     [runExclusive, showStored],
   );
 
-  const recentProjects = useCallback(async (): Promise<RecentProject[]> => {
+  const recentProjects = useCallback(async (): Promise<StoryListItem[]> => {
     const recent = await listRecentProjects(db);
-    return recent.ok ? recent.value : [];
+    if (!recent.ok) return [];
+    return Promise.all(
+      recent.value.map(async (r) => {
+        const copy = await loadWorkingCopy(db, r.projectId);
+        const stored = copy.ok ? copy.value : null;
+        return { ...r, changedAt: stored?.updatedAt ?? null, savedToFile: stored ? !hasUnsavedChanges(stored) : false };
+      }),
+    );
   }, []);
+
+  /** Gives a script a new title, whether or not it is the one open. */
+  const renameStory = useCallback(
+    (projectId: string, title: string) =>
+      runExclusive(async () => {
+        const now = new Date().toISOString();
+        const start = base.current;
+        if (start && start.project.id === projectId) {
+          if (readOnlyRef.current) return setNotice(LOCKED_MESSAGE);
+          const renamed = retitleProject({ ...start, screenplay: { ...start.screenplay, titlePage: titleRef.current } }, title, now);
+          base.current = { ...start, project: renamed.project };
+          titleRef.current = renamed.screenplay.titlePage;
+          setTitlePageState(renamed.screenplay.titlePage);
+          markChanged();
+          await renameRecentProject(db, projectId, displayTitle(renamed));
+          return;
+        }
+        const lookup = await readStoredProject(projectId);
+        if (!lookup.found) return setNotice("That script is no longer stored in this browser.");
+        const renamed = retitleProject(lookup.found.contents, title, now);
+        const stored = await saveWorkingCopy(db, renamed, now);
+        if (!stored.ok) return setNotice(`The script could not be renamed: ${stored.error.message}`);
+        await renameRecentProject(db, projectId, displayTitle(renamed));
+      }),
+    [markChanged, runExclusive],
+  );
+
+  /** Keeps a copy of a script as a new one in My Stories. The copy is not opened. */
+  const duplicateStory = useCallback(
+    (projectId: string) =>
+      runExclusive(async () => {
+        // The open script's latest typing goes into the copy too.
+        await saver.current?.flush();
+        const lookup = await readStoredProject(projectId);
+        if (!lookup.found) return setNotice("That script is no longer stored in this browser.");
+        const now = new Date().toISOString();
+        const copy = duplicateProject(lookup.found.contents, `${displayTitle(lookup.found.contents)} (copy)`, now);
+        const stored = await saveWorkingCopy(db, copy, now);
+        if (!stored.ok) return setNotice(`The copy could not be stored in this browser: ${stored.error.message}`);
+        await rememberRecent(copy, now);
+      }),
+    [runExclusive],
+  );
+
+  /** Forgets a script in this browser. Never the one that is open. */
+  const removeStory = useCallback(
+    (projectId: string) =>
+      runExclusive(async () => {
+        if (base.current?.project.id === projectId) return;
+        const removed = await removeStoredProject(db, projectId);
+        if (!removed.ok) setNotice(`The script could not be removed: ${removed.error.message}`);
+      }),
+    [runExclusive],
+  );
 
   /** Keeps the script as it is now as a draft with a name. */
   const saveNamedDraft = useCallback(
@@ -629,6 +701,9 @@ export function useProject({ makeNew, reopenLast }: Options) {
     createProject,
     importScript,
     recentProjects,
+    renameStory,
+    duplicateStory,
+    removeStory,
     /** The project as it is right now, including unsaved typing. */
     snapshot: current,
   };
