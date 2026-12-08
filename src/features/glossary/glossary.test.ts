@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { strToU8, zipSync } from "fflate";
+import { strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { findTerm, readCsv, readGlossaryFile, searchTerms } from "./glossary";
 
@@ -54,6 +54,28 @@ describe("reading an Excel glossary", () => {
     const empty = `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData/></worksheet>`;
     const read = readGlossaryFile("empty.xlsx", xlsx(empty, []), NOW);
     expect(!read.ok && read.error.message).toMatch(/No terms/);
+  });
+});
+
+describe("reading the Tent Pegs sheet from the same file", () => {
+  it("reads the terms from the glossary sheet and the pegs from the peg sheet", () => {
+    const pegSheet = `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>
+<row r="1"><c r="A1" t="inlineStr"><is><t>Peg</t></is></c><c r="B1" t="inlineStr"><is><t>Act</t></is></c><c r="C1" t="inlineStr"><is><t>Position</t></is></c><c r="D1" t="inlineStr"><is><t>Meaning</t></is></c></row>
+<row r="2"><c r="A2" t="inlineStr"><is><t>First Lantern</t></is></c><c r="B2"><v>1</v></c><c r="C2"><v>0</v></c><c r="D2" t="inlineStr"><is><t>Where the light first shows.</t></is></c></row>
+</sheetData></worksheet>`;
+    const book = unzipSync(xlsx(SHEET, STRINGS, RELS));
+    book["xl/workbook.xml"] = strToU8(
+      `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R}"><sheets><sheet name="Glossary" sheetId="1" r:id="rId1"/><sheet name="Tent Pegs" sheetId="2" r:id="rId2"/></sheets></workbook>`,
+    );
+    book["xl/_rels/workbook.xml.rels"] = strToU8(
+      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="x" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="x" Target="worksheets/sheet2.xml"/></Relationships>`,
+    );
+    book["xl/worksheets/sheet2.xml"] = strToU8(pegSheet);
+    const read = readGlossaryFile("glossary.xlsx", zipSync(book), NOW);
+    expect(read.ok && read.value.terms.map((t) => t.term)).toEqual(["42", "Lantern"]);
+    expect(read.ok && read.value.pegs).toEqual([
+      { name: "First Lantern", act: "1", position: 0, meaning: "Where the light first shows.", terms: [] },
+    ]);
   });
 });
 

@@ -52,6 +52,18 @@ type Props = {
   /** Named runs of scenes shown in the scene list. */
   sequences?: readonly Sequence[];
   onSequencesChange?: (next: Sequence[]) => void;
+  /** A tent peg name to show on a scene's card, by heading id. */
+  pegBadges?: ReadonlyMap<string, string>;
+  /** Hears about the scenes, their pages and where the cursor is, for the Structure view. */
+  onOutline?: (outline: ScriptOutline) => void;
+  /** Asks the editor to go to a scene. The count lets the same scene be asked for twice. */
+  jumpTo?: { sceneId: string; count: number } | null;
+};
+
+export type ScriptOutline = {
+  readonly cards: readonly SceneCard[];
+  readonly totalPages: number;
+  readonly currentPage: number;
 };
 
 const WORDS = /\S+/g;
@@ -73,6 +85,9 @@ export function ScriptEditor({
   onSceneNumbersChange,
   sequences,
   onSequencesChange,
+  pegBadges,
+  onOutline,
+  jumpTo = null,
 }: Props) {
   // Converted once on first render. After that the editor owns the text,
   // so later prop changes are ignored on purpose.
@@ -189,6 +204,25 @@ export function ScriptEditor({
     const { doc } = editor.state;
     return doc.textBetween(0, doc.content.size, " ").match(WORDS)?.length ?? 0;
   }, [layout, editor]);
+  // Tell the app about the scenes and pages, for views outside the editor.
+  const onOutlineRef = useRef(onOutline);
+  useEffect(() => {
+    onOutlineRef.current = onOutline;
+  }, [onOutline]);
+  const totalPages = layout?.pages.length ?? 0;
+  useEffect(() => {
+    onOutlineRef.current?.({ cards, totalPages, currentPage: page ?? 1 });
+  }, [cards, totalPages, page]);
+
+  // A request from elsewhere in the app, such as a pinned tent peg, to show a scene.
+  useEffect(() => {
+    if (!jumpTo) return;
+    const card = cards.find((c) => c.id === jumpTo.sceneId);
+    if (card) goToScene(card);
+    // Only a new request moves the cursor, not a new layout.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpTo]);
+
   const status = (
     <>
       <span aria-live="polite" className="tabular-nums">
@@ -216,6 +250,7 @@ export function ScriptEditor({
               readOnly={readOnly}
               sequences={sequences}
               onSequencesChange={onSequencesChange}
+              badges={pegBadges}
             />,
             scenesTarget,
           )

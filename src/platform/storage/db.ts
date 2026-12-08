@@ -35,6 +35,8 @@ export type StoredGlossary = {
   fileName: string;
   loadedAt: string;
   terms: { term: string; meaning: string; link?: string }[];
+  /** The tent peg sheet, when the file had one. No index, so no new database version. */
+  pegs?: { name: string; act: "1" | "2A" | "2B" | "3"; position: number; meaning: string; terms: string[] }[];
 };
 
 export type SpiralDatabase = Dexie & {

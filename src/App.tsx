@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { PRODUCT_NAME } from "./config/product";
 import { PAGE_LAYOUTS } from "./core/layout/pageSpec";
-import { ScriptEditor } from "./editor/ScriptEditor";
+import { ScriptEditor, type ScriptOutline } from "./editor/ScriptEditor";
+import { StructurePanel } from "./features/structure/StructurePanel";
+import { ACT_NAMES, actAt, percentAt } from "./features/structure/tentPegs";
 import { KeystrokeMeter } from "./features/dev/KeystrokeMeter";
 import { CharactersPanel } from "./features/characters/CharactersPanel";
 import { castFromScript } from "./features/characters/characters";
@@ -53,6 +55,9 @@ export default function App() {
   const [pageArea, setPageArea] = useState<HTMLElement | null>(null);
   const toolbarX = useCentreOver(bar, pageArea, toolbarSlot, barLeft, barRight);
   const glossaryPanel = usePresence(glossaryOpen);
+  // The scenes and pages as the editor last laid them out, for the Structure view.
+  const [outline, setOutline] = useState<ScriptOutline | null>(null);
+  const [jumpTo, setJumpTo] = useState<{ sceneId: string; count: number } | null>(null);
 
   if (project.state.status === "loading") {
     return <main className="p-4 text-body text-text-secondary">Opening…</main>;
@@ -62,6 +67,25 @@ export default function App() {
   const details = [project.titlePage.draftLabel, PAGE_LAYOUTS[contents.project.settings.pageSpec].label]
     .filter(Boolean)
     .join(" · ");
+
+  const pegs = glossary.glossary?.pegs ?? null;
+  const pegBadges = new Map(
+    project.pegNotes.filter((n) => n.sceneId).map((n) => [n.sceneId!, n.peg] as const),
+  );
+  const showTerm = (term?: string) => {
+    if (term) {
+      const found = glossary.glossary ? findTerm(glossary.glossary.terms, term) : null;
+      setTermRequest((r) => ({ term: found?.term ?? term, count: (r?.count ?? 0) + 1 }));
+    }
+    setGlossaryOpen(true);
+  };
+  const actLabel =
+    pegs && outline && outline.totalPages > 0
+      ? (() => {
+          const at = percentAt(outline.currentPage, outline.totalPages);
+          return `${ACT_NAMES[actAt(at, pegs)]} · ${at}%`;
+        })()
+      : null;
 
   const onFileCommand = (command: "save" | "save-as" | "open") => {
     if (command === "open") void project.openFile().then(() => setView("script"));
@@ -136,9 +160,27 @@ export default function App() {
                 onSceneNumbersChange={project.setSceneNumbers}
                 sequences={project.sequences}
                 onSequencesChange={project.setSequences}
+                pegBadges={pegBadges}
+                onOutline={setOutline}
+                jumpTo={jumpTo}
               />
             </div>
             <div key={view} hidden={view === "script"} className="animate-view-in">
+            {view === "structure" ? (
+              <StructurePanel
+                pegs={pegs}
+                notes={project.pegNotes}
+                outline={outline}
+                readOnly={project.readOnly}
+                onChange={project.changePeg}
+                onGoToScene={(sceneId) => {
+                  setView("script");
+                  setJumpTo((j) => ({ sceneId, count: (j?.count ?? 0) + 1 }));
+                }}
+                onOpenGlossary={showTerm}
+                hasTerm={(term) => (glossary.glossary ? findTerm(glossary.glossary.terms, term) !== null : false)}
+              />
+            ) : null}
             {view === "characters" ? (
               <CharactersPanel
                 characters={project.characters}
@@ -147,11 +189,7 @@ export default function App() {
                 onChange={project.setCharacters}
                 explain={{
                   has: (term) => (glossary.glossary ? findTerm(glossary.glossary.terms, term) !== null : false),
-                  show: (term) => {
-                    const found = glossary.glossary ? findTerm(glossary.glossary.terms, term) : null;
-                    setTermRequest((r) => ({ term: found?.term ?? term, count: (r?.count ?? 0) + 1 }));
-                    setGlossaryOpen(true);
-                  },
+                  show: showTerm,
                 }}
               />
             ) : null}
@@ -220,6 +258,7 @@ export default function App() {
 
         <footer className="flex h-8 shrink-0 items-center gap-5 border-t border-border-subtle bg-bg px-4 text-caption text-text-secondary">
           <div ref={setStatusSlot} className="flex items-center gap-5" />
+          {actLabel && view === "script" ? <span data-testid="act-status">{actLabel}</span> : null}
           <FileStatus file={project.file} />
           <SaveStatus save={project.save} />
           <span className="ml-auto hidden lg:inline">Tab: next element · Enter: new line · Alt+1 to 7: element</span>

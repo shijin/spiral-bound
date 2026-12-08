@@ -20,7 +20,14 @@ export function useGlossary() {
       .get("main")
       .then((stored) => {
         if (cancelled) return;
-        const glossary = stored ? { terms: stored.terms, fileName: stored.fileName, loadedAt: stored.loadedAt } : null;
+        const glossary: Glossary | null = stored
+          ? {
+              terms: stored.terms,
+              fileName: stored.fileName,
+              loadedAt: stored.loadedAt,
+              ...(stored.pegs?.length ? { pegs: stored.pegs } : {}),
+            }
+          : null;
         setState({ status: "ready", glossary, error: null });
       })
       .catch(() => {
@@ -39,7 +46,13 @@ export function useGlossary() {
       if (!read.ok) return setState({ status: "ready", glossary: current, error: read.error.message });
       const glossary = read.value;
       try {
-        await db.glossary.put({ id: "main", ...glossary, terms: [...glossary.terms] });
+        await db.glossary.put({
+          id: "main",
+          fileName: glossary.fileName,
+          loadedAt: glossary.loadedAt,
+          terms: [...glossary.terms],
+          ...(glossary.pegs ? { pegs: glossary.pegs.map((p) => ({ ...p, terms: [...p.terms] })) } : {}),
+        });
         setState({ status: "ready", glossary, error: null });
       } catch {
         setState({ status: "ready", glossary, error: "The glossary is shown, but this browser could not keep it for next time." });

@@ -33,6 +33,7 @@ import { readCharacters, writeCharacters, type Character } from "../characters/c
 import { changeSceneMeta, readSceneMeta, writeSceneMeta, type CardColor, type SceneMeta } from "../../editor/scenes/sceneMeta";
 import type { SceneNumberMode } from "../../core/model/project";
 import { readSequences, writeSequences, type Sequence } from "../../editor/scenes/sequences";
+import { changePegNote, readPegNotes, writePegNotes, type PegNote } from "../structure/tentPegs";
 import { readNotes, writeNotes, type Note } from "../notebook/notes";
 import {
   THIS_APP,
@@ -139,6 +140,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
   const [revisions, setRevisions] = useState<Revision[]>([]);
   const [characters, setCharactersState] = useState<Character[]>([]);
   const [sequences, setSequencesState] = useState<Sequence[]>([]);
+  const [pegNotes, setPegNotesState] = useState<PegNote[]>([]);
   const [notes, setNotesState] = useState<Note[]>([]);
   const [sceneMeta, setSceneMetaState] = useState<ReadonlyMap<string, SceneMeta>>(new Map());
 
@@ -229,6 +231,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setCharactersState(readCharacters(contents.otherEntries).characters);
     setSceneMetaState(readSceneMeta(contents.otherEntries));
     setSequencesState(readSequences(contents.otherEntries));
+    setPegNotesState(readPegNotes(contents.otherEntries));
     setNotesState(readNotes(contents.otherEntries));
     setState((s) => ({
       status: "ready",
@@ -362,6 +365,19 @@ export function useProject({ makeNew, reopenLast }: Options) {
       const next = changeSceneMeta(readSceneMeta(start.otherEntries), sceneId, change);
       base.current = { ...start, otherEntries: writeSceneMeta(start.otherEntries, next) };
       setSceneMetaState(next);
+      markChanged();
+    },
+    [markChanged],
+  );
+
+  /** The writer's outline and scene for one tent peg. */
+  const changePeg = useCallback(
+    (peg: string, change: { outline?: string; sceneId?: string | null }) => {
+      const start = base.current;
+      if (readOnlyRef.current || !start) return;
+      const next = changePegNote(readPegNotes(start.otherEntries), peg, change, new Date().toISOString());
+      base.current = { ...start, otherEntries: writePegNotes(start.otherEntries, next) };
+      setPegNotesState(next);
       markChanged();
     },
     [markChanged],
@@ -685,6 +701,8 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setSceneNumbers,
     sequences,
     setSequences,
+    pegNotes,
+    changePeg,
     notes,
     setNotes,
     onDocChange,

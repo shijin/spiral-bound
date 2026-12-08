@@ -20,6 +20,8 @@ type Props = {
   readOnly?: boolean;
   sequences?: readonly Sequence[];
   onSequencesChange?: (next: Sequence[]) => void;
+  /** A small label for a card, such as the tent peg pinned to it, by heading id. */
+  badges?: ReadonlyMap<string, string>;
 };
 
 const PLACE_STRIPE: Record<SceneCard["place"], string> = {
@@ -63,6 +65,7 @@ export function SceneCards({
   readOnly = false,
   sequences = [],
   onSequencesChange,
+  badges,
 }: Props) {
   const current = useRef<HTMLButtonElement>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -163,6 +166,15 @@ export function SceneCards({
             </span>
           ) : card.summary ? (
             <span className="line-clamp-2 text-caption text-rail-muted">{card.summary}</span>
+          ) : null}
+          {badges?.get(card.id) ? (
+            <span
+              data-testid="scene-peg"
+              className="mt-1 inline-flex items-center gap-1.5 self-start rounded-full border border-highlight/40 bg-highlight-subtle py-0.5 pr-2 pl-1.5 text-micro font-semibold text-highlight"
+            >
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-highlight shadow-[0_0_6px] shadow-highlight" />
+              {badges.get(card.id)}
+            </span>
           ) : null}
         </button>
         {onMetaChange ? (

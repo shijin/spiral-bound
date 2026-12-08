@@ -151,3 +151,9 @@ export const SaveAsIcon = () => (
     <path d="M8 3v5h7M18 15v6M15 18h6" />
   </Icon>
 );
+export const StructureIcon = () => (
+  <Icon>
+    <path d="M3 18h18" />
+    <path d="M5 18V8M10 18v-5M14 18V5M19 18v-8" />
+  </Icon>
+);
