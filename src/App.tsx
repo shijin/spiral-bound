@@ -3,7 +3,7 @@ import { PRODUCT_NAME } from "./config/product";
 import { PAGE_LAYOUTS } from "./core/layout/pageSpec";
 import { ScriptEditor, type ScriptOutline } from "./editor/ScriptEditor";
 import { StructurePanel } from "./features/structure/StructurePanel";
-import { ACT_NAMES, actAt, percentAt } from "./features/structure/tentPegs";
+import { ACT_NAMES, actAt, actBands, percentAt, pinnedPercents, timelinePositions } from "./features/structure/tentPegs";
 import { KeystrokeMeter } from "./features/dev/KeystrokeMeter";
 import { CharactersPanel } from "./features/characters/CharactersPanel";
 import { castFromScript } from "./features/characters/characters";
@@ -83,7 +83,13 @@ export default function App() {
     pegs && outline && outline.totalPages > 0
       ? (() => {
           const at = percentAt(outline.currentPage, outline.totalPages);
-          return `${ACT_NAMES[actAt(at, pegs)]} · ${at}%`;
+          const pinned = pinnedPercents(
+            pegs,
+            project.pegNotes,
+            (id) => outline.cards.find((c) => c.id === id)?.page,
+            outline.totalPages,
+          );
+          return `${ACT_NAMES[actAt(at, actBands(pegs, timelinePositions(pegs, pinned)))]} · ${at}%`;
         })()
       : null;
 

@@ -26,7 +26,10 @@ export const ACT_NAMES: Record<Act, string> = {
 export type TentPeg = {
   readonly name: string;
   readonly act: Act;
-  /** Where the guide places it, as a share of the script from 0 to 100. */
+  /**
+   * A rough place on the timeline, from 0 to 100, used only to draw the
+   * pegs before any are pinned. The order of the pegs is what matters.
+   */
   readonly position: number;
   readonly meaning: string;
   /** Glossary terms to read alongside it. */
@@ -55,7 +58,7 @@ export function isPegSheet(rows: readonly (readonly Cell[])[]): boolean {
 
 /**
  * Reads the rows of the "Tent Pegs" sheet. Columns are found by their
- * headers: Peg, Act, Position (a percentage), Meaning, Glossary terms.
+ * headers: Peg, Act, Position (optional, a percentage), Meaning, Glossary terms.
  * Rows are kept in the order the mentor wrote them.
  */
 export function pegsFromRows(rows: readonly (readonly Cell[])[]): TentPeg[] {
@@ -74,7 +77,7 @@ export function pegsFromRows(rows: readonly (readonly Cell[])[]): TentPeg[] {
     const name = tidy(row[nameCol]?.text ?? "");
     const act = actOf(row[actCol]?.text ?? "");
     const raw = Number.parseFloat((row[positionCol]?.text ?? "").replace("%", ""));
-    if (!name || !act || !Number.isFinite(raw)) continue;
+    if (!name || !act) continue;
     const position = raw;
     const terms =
       termsCol === -1
@@ -86,8 +89,19 @@ export function pegsFromRows(rows: readonly (readonly Cell[])[]): TentPeg[] {
     pegs.push({ name, act, position, meaning: meaningCol === -1 ? "" : tidy(row[meaningCol]?.text ?? ""), terms });
   }
   // A column formatted as percentages in Excel holds 0.25 for 25%.
-  const fractions = pegs.length > 0 && pegs.every((p) => p.position <= 1);
-  return pegs.map((p) => ({ ...p, position: Math.min(100, Math.max(0, fractions ? p.position * 100 : p.position)) }));
+  const given = pegs.filter((p) => Number.isFinite(p.position));
+  const fractions = given.length > 0 && given.every((p) => p.position <= 1);
+  return pegs.map((p, i) => {
+    // With no position in the sheet, pegs are spread evenly in order.
+    const at = Number.isFinite(p.position)
+      ? fractions
+        ? p.position * 100
+        : p.position
+      : pegs.length === 1
+        ? 0
+        : (i / (pegs.length - 1)) * 100;
+    return { ...p, position: Math.min(100, Math.max(0, at)) };
+  });
 }
 
 // ---- The writer's own pegs, saved with the script ----
@@ -171,35 +185,66 @@ export function percentAt(page: number, totalPages: number): number {
   return Math.round(((page - 1) / totalPages) * 100);
 }
 
-/** The act a point in the script is in, by the guide's peg positions. */
-export function actAt(percent: number, pegs: readonly TentPeg[]): Act {
-  // An act starts after the last peg of the act before it, so the bands
-  // follow the mentor's sheet rather than fixed numbers.
-  let act: Act = "1";
-  for (const next of ACTS.slice(1)) {
-    const lastBefore = Math.max(...pegs.filter((p) => ACTS.indexOf(p.act) < ACTS.indexOf(next)).map((p) => p.position), 0);
-    if (percent > lastBefore) act = next;
-  }
-  return act;
+/** How far through the script each pinned peg's scene is, or null when it is not pinned. */
+export function pinnedPercents(
+  pegs: readonly TentPeg[],
+  notes: readonly PegNote[],
+  pageOfScene: (sceneId: string) => number | undefined,
+  totalPages: number,
+): Map<string, number | null> {
+  return new Map(
+    pegs.map((p) => {
+      const sceneId = pegNoteFor(notes, p.name)?.sceneId;
+      const page = sceneId ? pageOfScene(sceneId) : undefined;
+      return [p.name, page === undefined || totalPages === 0 ? null : percentAt(page, totalPages)] as const;
+    }),
+  );
 }
 
-/** Where each act starts and ends, from 0 to 100, by the guide. */
-export function actBands(pegs: readonly TentPeg[]): { act: Act; from: number; to: number }[] {
-  const present = ACTS.filter((a) => pegs.some((p) => p.act === a));
-  return present.map((act, i) => {
-    const before = present[i - 1];
-    const from = before ? Math.max(...pegs.filter((p) => p.act === before).map((p) => p.position)) : 0;
-    const to = i === present.length - 1 ? 100 : Math.max(...pegs.filter((p) => p.act === act).map((p) => p.position));
-    return { act, from, to };
+/**
+ * Where each peg sits on the timeline, from 0 to 100. A pinned peg sits
+ * where its scene really falls. The pegs between pinned ones are spaced
+ * evenly in the guide's order, so the guide gives the sequence of the pegs,
+ * never a page they must land on.
+ */
+export function timelinePositions(pegs: readonly TentPeg[], actual: ReadonlyMap<string, number | null>): number[] {
+  const known = pegs.map((p) => actual.get(p.name) ?? null);
+  return known.map((at, i) => {
+    if (at !== null) return at;
+    // The nearest pinned pegs before and after, or the start and end of the script.
+    let before = i - 1;
+    while (before >= 0 && known[before] === null) before--;
+    let after = i + 1;
+    while (after < pegs.length && known[after] === null) after++;
+    const from = before >= 0 ? { at: known[before]!, guide: pegs[before]!.position } : { at: 0, guide: 0 };
+    const to = after < pegs.length ? { at: known[after]!, guide: pegs[after]!.position } : { at: 100, guide: 100 };
+    // Spaced between them in the shape of the guide's diagram.
+    const span = to.guide - from.guide;
+    const share = span > 0 ? (pegs[i]!.position - from.guide) / span : 0.5;
+    return Math.round(from.at + (to.at - from.at) * Math.min(1, Math.max(0, share)));
   });
 }
 
 /**
- * A gentle note when a pinned peg sits well away from where the guide puts
- * it. Never a verdict: many good films break the pattern on purpose.
+ * Where each act starts and ends on the timeline. An act ends at its last
+ * peg, such as Lock In for Act 1, wherever the writer put that peg.
  */
-export function placementNote(peg: TentPeg, actualPercent: number, slack = 6): string | null {
-  const gap = actualPercent - peg.position;
-  if (Math.abs(gap) <= slack) return null;
-  return `${actualPercent}%, the guide puts it near ${Math.round(peg.position)}%`;
+export function actBands(pegs: readonly TentPeg[], positions: readonly number[]): { act: Act; from: number; to: number }[] {
+  const present = ACTS.filter((a) => pegs.some((p) => p.act === a));
+  const endOf = (act: Act) => {
+    const last = pegs.map((p, i) => ({ p, i })).filter(({ p }) => p.act === act).pop();
+    return last ? positions[last.i]! : 0;
+  };
+  let from = 0;
+  return present.map((act, i) => {
+    const to = i === present.length - 1 ? 100 : Math.max(from, endOf(act));
+    const band = { act, from, to };
+    from = to;
+    return band;
+  });
+}
+
+/** The act a point in the script is in, by where the acts end on the timeline. */
+export function actAt(percent: number, bands: readonly { act: Act; from: number; to: number }[]): Act {
+  return (bands.find((b) => percent <= b.to) ?? bands[bands.length - 1])?.act ?? "1";
 }

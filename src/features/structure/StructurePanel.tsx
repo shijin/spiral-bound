@@ -9,7 +9,8 @@ import {
   actBands,
   pegNoteFor,
   percentAt,
-  placementNote,
+  pinnedPercents,
+  timelinePositions,
   type Act,
   type PegNote,
   type TentPeg,
@@ -83,6 +84,12 @@ export function StructurePanel(props: Props) {
   const placed = new Map(pegs.map((p) => [p.name, placedAt(pegNoteFor(notes, p.name), outline)]));
   const placedCount = [...placed.values()].filter(Boolean).length;
   const herePercent = outline && outline.totalPages > 0 ? percentAt(outline.currentPage, outline.totalPages) : null;
+  // The guide gives the order of the pegs; the writer's pins say where they fall.
+  const positions = timelinePositions(
+    pegs,
+    pinnedPercents(pegs, notes, (id) => outline?.cards.find((c) => c.id === id)?.page, outline?.totalPages ?? 0),
+  );
+  const bands = actBands(pegs, positions);
 
   return (
     <div className="relative flex min-h-full">
@@ -99,12 +106,19 @@ export function StructurePanel(props: Props) {
           </div>
           {herePercent !== null ? (
             <span className="rounded-full border border-border-subtle bg-bg-elevated px-3 py-1 text-caption text-text-secondary">
-              You are in <b className="text-text-primary">{ACT_NAMES[actAt(herePercent, pegs)]}</b>, {herePercent}% in
+              You are in <b className="text-text-primary">{ACT_NAMES[actAt(herePercent, bands)]}</b>, {herePercent}% in
             </span>
           ) : null}
         </div>
 
-        <Timeline pegs={pegs} placed={placed} herePercent={herePercent} onPick={setShown} />
+        <Timeline
+          pegs={pegs}
+          placed={placed}
+          positions={positions}
+          bands={bands}
+          herePercent={herePercent}
+          onPick={setShown}
+        />
 
         <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
           {COLUMNS.map((column) => {
@@ -156,7 +170,9 @@ export function StructurePanel(props: Props) {
                 Tent peg {pegs.indexOf(explained) + 1} · {ACT_NAMES[explained.act]}
               </p>
               <h3 className="mt-1 text-h3">{explained.name}</h3>
-              <p className="text-caption text-text-tertiary">Around {Math.round(explained.position)}% of the script</p>
+              <p className="text-caption text-text-tertiary">
+                {pegs.indexOf(explained) > 0 ? `Comes after ${pegs[pegs.indexOf(explained) - 1]!.name}` : "Where the story opens"}
+              </p>
             </div>
             <button
               type="button"
@@ -195,10 +211,22 @@ export function StructurePanel(props: Props) {
 function Timeline(props: {
   pegs: readonly TentPeg[];
   placed: ReadonlyMap<string, Placed | null>;
+  positions: readonly number[];
+  bands: readonly { act: Act; from: number; to: number }[];
   herePercent: number | null;
   onPick: (name: string) => void;
 }) {
-  const { pegs, placed, herePercent } = props;
+  const { pegs, placed, positions, herePercent } = props;
+  // Each label gets the lowest post height free of close neighbours, so labels never overlap.
+  const TIERS = [24, 60, 96, 132];
+  const tierOf = new Map<number, number>();
+  pegs
+    .map((_, i) => i)
+    .sort((a, b) => positions[a]! - positions[b]!)
+    .forEach((i) => {
+      const near = [...tierOf].filter(([j]) => Math.abs(positions[j]! - positions[i]!) < 9).map(([, t]) => t);
+      tierOf.set(i, TIERS.findIndex((_, t) => !near.includes(t)) === -1 ? 0 : TIERS.findIndex((_, t) => !near.includes(t)));
+    });
   return (
     <div
       role="img"
@@ -218,10 +246,9 @@ function Timeline(props: {
 
         {pegs.map((peg, i) => {
           const at = placed.get(peg.name);
-          const x = at?.percent ?? peg.position;
+          const x = positions[i] ?? peg.position;
           const filled = Boolean(at);
-          // Four heights of post, so neighbouring labels do not collide.
-          const tall = [28, 64, 100, 46][i % 4]!;
+          const tall = TIERS[tierOf.get(i) ?? 0]!;
           return (
             <button
               key={peg.name}
@@ -241,7 +268,7 @@ function Timeline(props: {
               >
                 {peg.name}
                 <span className="block font-normal tracking-normal text-text-tertiary normal-case">
-                  {at?.page ? `p. ${at.page}` : `~${Math.round(peg.position)}%`}
+                  {at?.page ? `p. ${at.page}` : "not pinned"}
                 </span>
               </span>
               <span
@@ -266,14 +293,13 @@ function Timeline(props: {
           </div>
         ) : null}
 
-        {actBands(pegs).map((band) => (
+        {props.bands.map((band) => (
           <div
             key={band.act}
             className="absolute top-48 flex h-8 items-end justify-center border-t border-border-strong text-micro font-bold tracking-widest text-text-tertiary uppercase"
             style={{ left: `calc(${band.from}% + 4px)`, width: `calc(${band.to - band.from}% - 8px)` }}
           >
-            <span className="mr-1.5 text-accent">{ACT_NAMES[band.act]}</span>
-            {band.from}–{band.to}%
+            <span className="text-accent">{ACT_NAMES[band.act]}</span>
           </div>
         ))}
       </div>
@@ -294,7 +320,6 @@ function PegCard(props: {
   onGoToScene: (sceneId: string) => void;
 }) {
   const { peg, note, placed } = props;
-  const nudge = placed?.percent != null ? placementNote(peg, placed.percent) : null;
   return (
     <article
       data-testid="peg-card"
@@ -356,12 +381,10 @@ function PegCard(props: {
         ) : null}
       </div>
       {placed?.percent != null ? (
-        <p className={"mt-1.5 flex items-center gap-1.5 text-caption " + (nudge ? "text-warning" : "text-success")}>
+        <p className="mt-1.5 flex items-center gap-1.5 text-caption text-success">
           <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-          {nudge ?? `${placed.percent}% in, page ${placed.page}`}
+          Page {placed.page}, {placed.percent}% into the script
         </p>
-      ) : !placed ? (
-        <p className="mt-1.5 text-caption text-text-tertiary">The guide puts it around {Math.round(peg.position)}%.</p>
       ) : null}
 
       <textarea

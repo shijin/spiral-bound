@@ -7,10 +7,10 @@ import {
   isPegSheet,
   pegsFromRows,
   percentAt,
-  placementNote,
+  pinnedPercents,
   readPegNotes,
+  timelinePositions,
   writePegNotes,
-  type TentPeg,
 } from "./tentPegs";
 
 // Made-up pegs only. The mentor's real structure must never be committed.
@@ -58,27 +58,43 @@ describe("where things fall", () => {
     expect(percentAt(5, 1)).toBe(0);
   });
 
-  it("names the act from the guide's last peg of each act", () => {
-    expect(actAt(10, PEGS)).toBe("1");
-    expect(actAt(25, PEGS)).toBe("1");
-    expect(actAt(30, PEGS)).toBe("2A");
-    expect(actAt(60, PEGS)).toBe("2B");
-    expect(actAt(90, PEGS)).toBe("3");
+  const none = new Map<string, number | null>();
+
+  it("draws the pegs in the guide's shape before any is pinned", () => {
+    expect(timelinePositions(PEGS, none)).toEqual([0, 25, 50, 75, 100]);
   });
 
-  it("gives each act a band", () => {
-    expect(actBands(PEGS)).toEqual([
-      { act: "1", from: 0, to: 25 },
-      { act: "2A", from: 25, to: 50 },
-      { act: "2B", from: 50, to: 75 },
-      { act: "3", from: 75, to: 100 },
+  it("puts pinned pegs where their scenes fall, and spaces the rest in order between them", () => {
+    // The writer's Door Shuts comes late, at 40%: the pegs keep their order, not their percentages.
+    const at = timelinePositions(PEGS, new Map([["Door Shuts", 40]]));
+    expect(at).toEqual([0, 40, 60, 80, 100]);
+  });
+
+  it("ends each act at its last peg, wherever the writer put it", () => {
+    const at = timelinePositions(PEGS, new Map([["Door Shuts", 40], ["Half Way", 62]]));
+    const bands = actBands(PEGS, at);
+    expect(bands).toEqual([
+      { act: "1", from: 0, to: 40 },
+      { act: "2A", from: 40, to: 62 },
+      { act: "2B", from: 62, to: 81 },
+      { act: "3", from: 81, to: 100 },
     ]);
+    expect(actAt(30, bands)).toBe("1");
+    expect(actAt(45, bands)).toBe("2A");
+    expect(actAt(70, bands)).toBe("2B");
+    expect(actAt(95, bands)).toBe("3");
   });
 
-  it("notes a peg far from the guide, and stays quiet when it is close", () => {
-    const peg: TentPeg = PEGS[1]!;
-    expect(placementNote(peg, 28)).toBeNull();
-    expect(placementNote(peg, 40)).toBe("40%, the guide puts it near 25%");
+  it("finds how far through the script each pinned peg is", () => {
+    const notes = changePegNote([], "Half Way", { sceneId: "s5" }, NOW);
+    const pinned = pinnedPercents(PEGS, notes, (id) => (id === "s5" ? 51 : undefined), 100);
+    expect(pinned.get("Half Way")).toBe(50);
+    expect(pinned.get("Door Shuts")).toBeNull();
+  });
+
+  it("spreads pegs evenly when the sheet gives no positions", () => {
+    const pegs = pegsFromRows([cells("Peg", "Act"), cells("A", "1"), cells("B", "2A"), cells("C", "3")]);
+    expect(pegs.map((p) => p.position)).toEqual([0, 50, 100]);
   });
 });
 
