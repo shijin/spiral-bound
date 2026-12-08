@@ -3,6 +3,8 @@ import { PRODUCT_NAME } from "./config/product";
 import { PAGE_LAYOUTS } from "./core/layout/pageSpec";
 import { ScriptEditor } from "./editor/ScriptEditor";
 import { KeystrokeMeter } from "./features/dev/KeystrokeMeter";
+import { CharactersPanel } from "./features/characters/CharactersPanel";
+import { castFromScript } from "./features/characters/characters";
 import { DraftsPanel } from "./features/drafts/DraftsPanel";
 import { ExportPdfButton } from "./features/export/ExportPdfButton";
 import { usePdfExport } from "./features/export/usePdfExport";
@@ -98,6 +100,14 @@ export default function App() {
                 sceneNumbers={contents.project.settings.sceneNumbers}
               />
             </div>
+            {view === "characters" ? (
+              <CharactersPanel
+                characters={project.characters}
+                cast={castFromScript(project.snapshot()?.screenplay.elements ?? [])}
+                readOnly={project.readOnly}
+                onChange={project.setCharacters}
+              />
+            ) : null}
             {view === "title" ? <TitlePageEditor value={project.titlePage} onChange={project.setTitlePage} /> : null}
             {view === "stories" ? (
               <MyStories

@@ -26,6 +26,7 @@ import { describeImport, readFdx } from "../import/fdx";
 import { readFountain } from "../import/fountain";
 import { makeImportedProject, makeNewProject, type NewProjectOptions } from "./newProject";
 import { lockProject } from "../../platform/locks/projectLock";
+import { readCharacters, writeCharacters, type Character } from "../characters/characters";
 import {
   THIS_APP,
   browserHasNewerWork,
@@ -120,6 +121,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
   const [notice, setNotice] = useState<string | null>(null);
   const [titlePage, setTitlePageState] = useState<TitlePage>({ authors: [] });
   const [revisions, setRevisions] = useState<Revision[]>([]);
+  const [characters, setCharactersState] = useState<Character[]>([]);
 
   // The latest pieces, read only when a save actually happens.
   const base = useRef<ProjectContents | null>(null);
@@ -207,6 +209,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
     titleRef.current = contents.screenplay.titlePage;
     setTitlePageState(contents.screenplay.titlePage);
     setRevisions(listRevisions(contents));
+    setCharactersState(readCharacters(contents.otherEntries).characters);
     setState((s) => ({
       status: "ready",
       contents,
@@ -314,6 +317,18 @@ export function useProject({ makeNew, reopenLast }: Options) {
       if (readOnlyRef.current) return;
       titleRef.current = next;
       setTitlePageState(next);
+      markChanged();
+    },
+    [markChanged],
+  );
+
+  /** Keeps the character profiles with the project. */
+  const setCharacters = useCallback(
+    (next: Character[]) => {
+      const start = base.current;
+      if (readOnlyRef.current || !start) return;
+      base.current = { ...start, otherEntries: writeCharacters(start.otherEntries, next) };
+      setCharactersState(next);
       markChanged();
     },
     [markChanged],
@@ -532,6 +547,8 @@ export function useProject({ makeNew, reopenLast }: Options) {
     chooseNewerWork,
     titlePage,
     setTitlePage,
+    characters,
+    setCharacters,
     onDocChange,
     dismissRestored,
     dismissNotice,
