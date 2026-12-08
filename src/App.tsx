@@ -112,6 +112,8 @@ export default function App() {
                 sceneMeta={project.sceneMeta}
                 onSceneMetaChange={project.setSceneMeta}
                 onSceneNumbersChange={project.setSceneNumbers}
+                sequences={project.sequences}
+                onSequencesChange={project.setSequences}
               />
             </div>
             {view === "characters" ? (

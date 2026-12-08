@@ -20,6 +20,7 @@ import { Autocomplete } from "./autocomplete/Autocomplete";
 import { AutocompleteMenu } from "./autocomplete/AutocompleteMenu";
 import { SceneCards, type SceneMetaChange } from "./scenes/SceneCards";
 import { planSceneMove, type SceneMeta } from "./scenes/sceneMeta";
+import type { Sequence } from "./scenes/sequences";
 import { linesOf, listScenes, sceneAt, type SceneCard } from "./scenes/sceneList";
 import { SceneNumbers, sceneNumbersKey } from "./scenes/SceneNumbers";
 import "./editor.css";
@@ -48,6 +49,9 @@ type Props = {
   sceneMeta?: ReadonlyMap<string, SceneMeta>;
   onSceneMetaChange?: (sceneId: string, change: SceneMetaChange) => void;
   onSceneNumbersChange?: (mode: SceneNumberMode) => void;
+  /** Named runs of scenes shown in the scene list. */
+  sequences?: readonly Sequence[];
+  onSequencesChange?: (next: Sequence[]) => void;
 };
 
 const WORDS = /\S+/g;
@@ -67,6 +71,8 @@ export function ScriptEditor({
   sceneMeta,
   onSceneMetaChange,
   onSceneNumbersChange,
+  sequences,
+  onSequencesChange,
 }: Props) {
   // Converted once on first render. After that the editor owns the text,
   // so later prop changes are ignored on purpose.
@@ -208,6 +214,8 @@ export function ScriptEditor({
               sceneNumbers={sceneNumbers}
               onSceneNumbersChange={onSceneNumbersChange}
               readOnly={readOnly}
+              sequences={sequences}
+              onSequencesChange={onSequencesChange}
             />,
             scenesTarget,
           )

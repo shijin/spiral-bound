@@ -29,6 +29,7 @@ import { lockProject } from "../../platform/locks/projectLock";
 import { readCharacters, writeCharacters, type Character } from "../characters/characters";
 import { changeSceneMeta, readSceneMeta, writeSceneMeta, type CardColor, type SceneMeta } from "../../editor/scenes/sceneMeta";
 import type { SceneNumberMode } from "../../core/model/project";
+import { readSequences, writeSequences, type Sequence } from "../../editor/scenes/sequences";
 import {
   THIS_APP,
   browserHasNewerWork,
@@ -124,6 +125,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
   const [titlePage, setTitlePageState] = useState<TitlePage>({ authors: [] });
   const [revisions, setRevisions] = useState<Revision[]>([]);
   const [characters, setCharactersState] = useState<Character[]>([]);
+  const [sequences, setSequencesState] = useState<Sequence[]>([]);
   const [sceneMeta, setSceneMetaState] = useState<ReadonlyMap<string, SceneMeta>>(new Map());
 
   // The latest pieces, read only when a save actually happens.
@@ -214,6 +216,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setRevisions(listRevisions(contents));
     setCharactersState(readCharacters(contents.otherEntries).characters);
     setSceneMetaState(readSceneMeta(contents.otherEntries));
+    setSequencesState(readSequences(contents.otherEntries));
     setState((s) => ({
       status: "ready",
       contents,
@@ -346,6 +349,18 @@ export function useProject({ makeNew, reopenLast }: Options) {
       const next = changeSceneMeta(readSceneMeta(start.otherEntries), sceneId, change);
       base.current = { ...start, otherEntries: writeSceneMeta(start.otherEntries, next) };
       setSceneMetaState(next);
+      markChanged();
+    },
+    [markChanged],
+  );
+
+  /** Keeps the named runs of scenes with the project. */
+  const setSequences = useCallback(
+    (next: Sequence[]) => {
+      const start = base.current;
+      if (readOnlyRef.current || !start) return;
+      base.current = { ...start, otherEntries: writeSequences(start.otherEntries, next) };
+      setSequencesState(next);
       markChanged();
     },
     [markChanged],
@@ -582,6 +597,8 @@ export function useProject({ makeNew, reopenLast }: Options) {
     sceneMeta,
     setSceneMeta,
     setSceneNumbers,
+    sequences,
+    setSequences,
     onDocChange,
     dismissRestored,
     dismissNotice,
