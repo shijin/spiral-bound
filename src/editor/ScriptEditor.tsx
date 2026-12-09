@@ -25,6 +25,7 @@ import type { Sequence } from "./scenes/sequences";
 import { linesOf, listScenes, sceneAt, type SceneCard } from "./scenes/sceneList";
 import { SceneNumbers, sceneNumbersKey } from "./scenes/SceneNumbers";
 import { LineFlagTags, lineFlagTagsKey } from "./scenes/LineFlagTags";
+import { CommentMarks, commentMarksKey } from "./review/CommentMarks";
 import { flagTag } from "../features/sceneLab/lineFlags";
 import "./editor.css";
 
@@ -61,6 +62,10 @@ type Props = {
   labProgress?: ReadonlyMap<string, readonly boolean[]>;
   /** The writer's line flags, by element id, shown as tags beside the lines. */
   lineFlags?: ReadonlyMap<string, readonly string[]>;
+  /** How many open review comments each line has, by element id, shown as a highlight and a count. */
+  commentCounts?: ReadonlyMap<string, number>;
+  /** Called when the writer presses a line's comment count. */
+  onOpenLineComments?: (elementId: string) => void;
   /** Hears about the scenes, their pages and where the cursor is, for the Structure view. */
   onOutline?: (outline: ScriptOutline) => void;
   /** Asks the editor to go to a scene. The count lets the same scene be asked for twice. */
@@ -107,6 +112,8 @@ export function ScriptEditor({
   onOutline,
   labProgress,
   lineFlags,
+  commentCounts,
+  onOpenLineComments,
   jumpTo = null,
 }: Props) {
   // Converted once on first render. After that the editor owns the text,
@@ -119,7 +126,7 @@ export function ScriptEditor({
   }, [onDocChange]);
 
   const editor = useEditor({
-    extensions: [...screenplaySchemaExtensions, ScreenplayKeys, SmartInput, Autocomplete, UniqueIds, PageBreaks, CurrentLine, SceneNumbers, LineFlagTags, UndoRedo],
+    extensions: [...screenplaySchemaExtensions, ScreenplayKeys, SmartInput, Autocomplete, UniqueIds, PageBreaks, CurrentLine, SceneNumbers, LineFlagTags, CommentMarks, UndoRedo],
     content,
     autofocus: autoFocus ? "start" : false,
     onUpdate: ({ editor: e }) => {
@@ -175,6 +182,18 @@ export function ScriptEditor({
     for (const [id, keys] of lineFlags ?? []) if (keys.length > 0) tags.set(id, flagTag(keys));
     editor.view.dispatch(editor.state.tr.setMeta(lineFlagTagsKey, tags).setMeta("addToHistory", false));
   }, [editor, lineFlags]);
+
+  // Review comment highlights. Kept in a ref so a new callback each render
+  // does not rebuild the marks.
+  const onOpenCommentsRef = useRef(onOpenLineComments);
+  useEffect(() => {
+    onOpenCommentsRef.current = onOpenLineComments;
+  }, [onOpenLineComments]);
+  useEffect(() => {
+    if (!editor) return;
+    const input = { counts: commentCounts ?? new Map<string, number>(), onOpen: (id: string) => onOpenCommentsRef.current?.(id) };
+    editor.view.dispatch(editor.state.tr.setMeta(commentMarksKey, input).setMeta("addToHistory", false));
+  }, [editor, commentCounts]);
 
   // Scene numbers in the margins, when the project shows them. Not an undo step.
   useEffect(() => {

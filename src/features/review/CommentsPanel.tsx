@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SceneCard } from "../../editor/scenes/sceneList";
 import { CloseIcon } from "../../ui/icons";
 import { lineState, type StoredComment } from "./inbox";
@@ -18,6 +18,8 @@ type Props = {
   onGoToScene: (sceneId: string) => void;
   onClose: () => void;
   leaving?: boolean;
+  /** Set when the writer pressed a line's comment count on the page. The count lets the same line be asked for twice. */
+  focusLine?: { elementId: string; count: number } | null;
 };
 
 const smallButton =
@@ -31,6 +33,12 @@ function when(iso: string): string {
 // a note from a reader to weigh, resolve or keep; none of them changes the script.
 export function CommentsPanel(props: Props) {
   const [mode, setMode] = useState<"open" | "resolved" | "all">("open");
+  // A press on a line's count shows the open comments, whichever tab was showing.
+  const [seenFocus, setSeenFocus] = useState(props.focusLine?.count ?? 0);
+  if (props.focusLine && props.focusLine.count !== seenFocus) {
+    setSeenFocus(props.focusLine.count);
+    setMode("open");
+  }
   const inScene = props.scene ? props.comments.filter((c) => c.sceneId === props.scene!.id) : [];
   const open = inScene.filter((c) => !c.resolvedAt);
   const resolved = inScene.filter((c) => c.resolvedAt);
@@ -130,12 +138,27 @@ export function CheckSummary({ check }: { check: CommentCheck }) {
 function CommentCard(props: Props & { comment: StoredComment; state: ReturnType<typeof lineState>; sceneLabel: string | null }) {
   const { comment: c, state } = props;
   const [saved, setSaved] = useState(false);
+  const focused = !c.resolvedAt && c.elementId !== null && props.focusLine?.elementId === c.elementId;
+  const focusCount = focused ? props.focusLine?.count : undefined;
+  const card = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (focusCount !== undefined) card.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [focusCount]);
   const about =
     state === "scene"
       ? "whole scene"
       : `on "${c.quote.slice(0, 40)}${c.quote.length > 40 ? "…" : ""}"${state === "changed" ? " · line changed" : state === "removed" ? " · line removed" : ""}`;
   return (
-    <li data-testid="review-comment" className={"rounded-xl border border-border-subtle bg-bg-elevated p-3 " + (c.resolvedAt ? "opacity-55" : "")}>
+    <li
+      ref={card}
+      data-testid="review-comment"
+      data-focused={focused ? "true" : undefined}
+      className={
+        "rounded-xl border bg-bg-elevated p-3 transition-colors " +
+        (focused ? "border-accent ring-1 ring-accent " : "border-border-subtle ") +
+        (c.resolvedAt ? "opacity-55" : "")
+      }
+    >
       <div className="flex items-baseline gap-2">
         <span className="text-label font-semibold">{c.name}</span>
         <span className="truncate text-micro text-text-tertiary">

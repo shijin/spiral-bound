@@ -193,3 +193,49 @@
   pointer-events: none;
   user-select: none;
 }
+
+/* Lines a reviewer commented on: a soft highlight, and the number of open
+   comments in the left margin. Only on screen. */
+.sp-el.sp-commented {
+  position: relative;
+  background: color-mix(in srgb, var(--color-accent) 13%, transparent);
+  box-shadow:
+    -0.08in 0 0 color-mix(in srgb, var(--color-accent) 13%, transparent),
+    0.08in 0 0 color-mix(in srgb, var(--color-accent) 13%, transparent);
+  border-radius: 2px;
+}
+
+.sp-comment-mark {
+  position: absolute;
+  top: 0.15em;
+  left: calc(-1 * var(--sp-indent) - 1.1in);
+  min-width: 1.6em;
+  height: 1.6em;
+  padding: 0 0.4em;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: #fff;
+  font-family: var(--font-sans);
+  font-size: 7.5pt;
+  font-weight: 700;
+  line-height: 1.6em;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.sp-comment-mark::before {
+  /* A small speech tail, so the count reads as comments, not a scene number. */
+  content: "";
+  position: absolute;
+  bottom: -0.25em;
+  left: 0.35em;
+  border: 0.25em solid transparent;
+  border-top-color: var(--color-accent);
+  border-bottom: 0;
+}
+
+.sp-comment-mark:hover {
+  filter: brightness(1.1);
+}

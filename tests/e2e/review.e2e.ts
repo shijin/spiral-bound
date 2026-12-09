@@ -135,8 +135,14 @@ test("a reviewer opens the link with the passcode, reads the script and comments
 
   await page.getByRole("button", { name: "Script", exact: true }).click();
   await expect(page.getByTestId("open-comments")).toHaveText("2");
-  await page.getByRole("button", { name: "Review comments" }).click();
+  // The commented line is highlighted on the writer's page, with its count in the margin.
+  const mark = page.getByRole("button", { name: "1 review comment on this line" });
+  await expect(mark).toHaveText("1");
+  await expect(page.locator(".sp-el.sp-commented")).toHaveCount(1);
+  // Pressing the count opens the comments with that line's comment picked out.
+  await mark.click();
   const panel = page.getByRole("complementary", { name: "Review comments" });
+  await expect(panel.locator("[data-focused=true]")).toContainText("Too on the nose?");
   await panel.getByRole("tab", { name: /All scenes/ }).click();
   const cards = panel.getByTestId("review-comment");
   await expect(cards).toHaveCount(2);
@@ -144,6 +150,8 @@ test("a reviewer opens the link with the passcode, reads the script and comments
   await cards.first().getByRole("button", { name: "Save to Notebook" }).click();
   await cards.first().getByRole("button", { name: "Resolve" }).click();
   await expect(page.getByTestId("open-comments")).toHaveText("1");
+  // A resolved comment no longer marks its line.
+  await expect(page.locator(".sp-comment-mark")).toHaveCount(0);
 
   // Checking again adds nothing twice, and the resolved one stays resolved.
   await panel.getByRole("button", { name: "Check for comments" }).click();

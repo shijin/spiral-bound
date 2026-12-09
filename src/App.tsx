@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { PRODUCT_NAME } from "./config/product";
 import { PAGE_LAYOUTS } from "./core/layout/pageSpec";
 import { ScriptEditor, type ScriptOutline } from "./editor/ScriptEditor";
@@ -114,6 +114,15 @@ export default function App() {
     updateShares: project.updateShares,
     updateComments: project.updateReviewComments,
   });
+  // Lines with open review comments, highlighted on the page with a count.
+  const commentCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const c of project.reviewComments) {
+      if (!c.resolvedAt && c.elementId) counts.set(c.elementId, (counts.get(c.elementId) ?? 0) + 1);
+    }
+    return counts;
+  }, [project.reviewComments]);
+  const [focusLine, setFocusLine] = useState<{ elementId: string; count: number } | null>(null);
   // The scenes and pages as the editor last laid them out, for the Structure view.
   const [outline, setOutline] = useState<ScriptOutline | null>(null);
   const [jumpTo, setJumpTo] = useState<{ sceneId: string; count: number } | null>(null);
@@ -334,6 +343,11 @@ export default function App() {
                 pegBadges={pegBadges}
                 labProgress={labProgress}
                 lineFlags={project.lineFlags}
+                commentCounts={commentCounts}
+                onOpenLineComments={(elementId) => {
+                  showComments(true);
+                  setFocusLine((f) => ({ elementId, count: (f?.count ?? 0) + 1 }));
+                }}
                 onOutline={setOutline}
                 jumpTo={jumpTo}
               />
@@ -515,6 +529,7 @@ export default function App() {
               }
               onSaveToNotebook={(c) => project.setNotes([...project.notes, noteFromComment(c, new Date().toISOString())])}
               onGoToScene={goToScene}
+              focusLine={focusLine}
               onClose={() => showComments(false)}
             />
           ) : null}
