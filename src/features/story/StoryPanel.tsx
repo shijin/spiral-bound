@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { SceneCard } from "../../editor/scenes/sceneList";
 import type { Person } from "../characters/relationships";
 import { scenesByMark, type Theme, type ThemeChange } from "./theme";
+import { dayLabel, storyOrder, timelineRows, type TimelineRow } from "./timeline";
 
 type Props = {
   theme: Theme | null;
@@ -26,7 +27,7 @@ const fieldClass =
 const FIRST_VIEWS = 6;
 
 // The story as a whole, in the writer's words: its theme for now, and later
-// its timeline and ticking clock.
+// its timeline, and later its ticking clock.
 export function StoryPanel(props: Props) {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-5 px-7 py-6">
@@ -37,6 +38,7 @@ export function StoryPanel(props: Props) {
         </p>
       </div>
       <ThemeCard {...props} />
+      <TimelineCard cards={props.cards ?? []} answersOf={props.answersOf} onOpenScene={props.onOpenScene} />
     </div>
   );
 }
@@ -170,5 +172,93 @@ function ThemeCard(props: Props) {
         ) : null}
       </div>
     </section>
+  );
+}
+
+/** Every scene with its story day, in page order or in the order things happen. */
+function TimelineCard(props: {
+  cards: readonly SceneCard[];
+  answersOf: Props["answersOf"];
+  onOpenScene: (sceneId: string) => void;
+}) {
+  const [order, setOrder] = useState<"page" | "story">("page");
+  const rows = timelineRows(props.cards, props.answersOf);
+  const shown = order === "page" ? rows : storyOrder(rows);
+  const set = rows.filter((r) => r.day !== null || r.flashback).length;
+  return (
+    <section aria-label="Timeline" className="rounded-2xl border border-border-subtle bg-bg-elevated p-5 shadow-lg shadow-black/10">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-micro font-bold tracking-widest text-accent uppercase">Timeline</h3>
+          <p data-testid="timeline-count" className="mt-1 text-caption text-text-secondary">
+            {set} of {rows.length} scenes have a story day. Set it in the Scene Lab beside the script.
+          </p>
+        </div>
+        <div role="radiogroup" aria-label="Order" className="flex gap-0.5 rounded-xl border border-border-subtle bg-bg-sunken p-1">
+          {(
+            [
+              ["page", "Page order"],
+              ["story", "Story order"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={order === value}
+              className={
+                "rounded-lg px-3 py-1 text-label transition-colors " +
+                (order === value ? "bg-bg-elevated font-semibold text-text-primary shadow-sm" : "text-text-secondary hover:text-text-primary")
+              }
+              onClick={() => setOrder(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {rows.length === 0 ? (
+        <p className="mt-3 text-meta text-text-tertiary">Scenes appear here once the script has scene headings.</p>
+      ) : (
+        <ol aria-label="Scenes on the timeline" className="mt-3 flex gap-2 overflow-x-auto pb-2">
+          {shown.map((row) => (
+            <li key={row.card.id} className="shrink-0">
+              <TimelineTile row={row} onOpen={() => props.onOpenScene(row.card.id)} />
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+function TimelineTile({ row, onOpen }: { row: TimelineRow; onOpen: () => void }) {
+  const label = dayLabel(row);
+  return (
+    <button
+      type="button"
+      data-testid="timeline-scene"
+      onClick={onOpen}
+      className={
+        "flex h-full w-36 flex-col gap-1 rounded-xl border p-2.5 text-left transition-all hover:-translate-y-px hover:border-accent/60 " +
+        (row.flashback
+          ? "border-scene-other/60 bg-scene-other/10"
+          : label
+            ? "border-border-subtle bg-bg-sunken"
+            : "border-dashed border-border-strong bg-transparent")
+      }
+    >
+      <span className="flex justify-between gap-2 text-caption">
+        <b className={row.flashback ? "text-scene-other" : label ? "text-text-primary" : "text-text-tertiary"}>
+          {row.day !== null ? `Day ${row.day}` : row.flashback ? "Past" : "Day ?"}
+        </b>
+        <span className="text-text-tertiary">{row.card.number ? `Sc ${row.card.number}` : `p. ${row.card.page ?? "?"}`}</span>
+      </span>
+      <span className="line-clamp-2 text-caption font-semibold text-text-primary">{row.card.heading || "Untitled scene"}</span>
+      <span className="text-micro text-text-tertiary">
+        {[row.flashback ? "Flashback" : null, row.time].filter(Boolean).join(" · ") || (label ? "" : "No story day yet")}
+      </span>
+      {row.note ? <span className="text-micro text-warning">{row.note}</span> : null}
+    </button>
   );
 }

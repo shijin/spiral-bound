@@ -18,6 +18,7 @@ import { CharactersPanel } from "./features/characters/CharactersPanel";
 import { RelationshipsPanel } from "./features/characters/RelationshipsPanel";
 import { peopleOf } from "./features/characters/relationships";
 import { StoryPanel } from "./features/story/StoryPanel";
+import { dayLabel, dayOf, FLASHBACK_KEY, previousDay, TIME_KEY, timeLabel } from "./features/story/timeline";
 import { castFromScript } from "./features/characters/characters";
 import { GlossaryPanel, type TermRequest } from "./features/glossary/GlossaryPanel";
 import { findTerm } from "./features/glossary/glossary";
@@ -131,6 +132,9 @@ export default function App() {
   const labScene = outline?.cards.find((c) => c.id === outline.currentSceneId) ?? null;
   const labEntry = labScene ? project.sceneLab.get(labScene.id) : undefined;
   const labProgressHere = sceneProgress(labEntry);
+  const answersOf = (id: string) => project.sceneLab.get(id)?.answers;
+  // The story day of the scene the cursor is in, as the writer set it.
+  const dayHere = labScene ? dayLabel({ day: dayOf(labEntry?.answers), time: timeLabel(labEntry?.answers?.[TIME_KEY]), flashback: labEntry?.answers?.[FLASHBACK_KEY] === "yes" }) : null;
   // Worked out only while the Scene Lab is showing.
   const labElements = labPanel.mounted ? (project.snapshot()?.screenplay.elements ?? []) : [];
   const labCast = labScene ? castOfScene(labElements, labScene.id, labEntry?.extraCast) : [];
@@ -282,7 +286,7 @@ export default function App() {
                 theme={project.theme}
                 people={peopleOf(castNow, project.characters)}
                 cards={outline?.cards ?? null}
-                answersOf={(id) => project.sceneLab.get(id)?.answers}
+                answersOf={answersOf}
                 readOnly={project.readOnly}
                 onThemeChange={project.changeTheme}
                 onOpenScene={(sceneId) => {
@@ -385,6 +389,7 @@ export default function App() {
               leaving={labPanel.leaving}
               scene={labScene}
               entry={labEntry}
+              previousDay={labScene && outline ? previousDay(outline.cards, labScene.id, answersOf) : null}
               readOnly={project.readOnly}
               onChange={project.changeLabAnswer}
               momentum={{
@@ -417,6 +422,7 @@ export default function App() {
         <footer className="flex h-8 shrink-0 items-center gap-5 border-t border-border-subtle bg-bg px-4 text-caption text-text-secondary">
           <div ref={setStatusSlot} className="flex items-center gap-5" />
           {actLabel && view === "script" ? <span data-testid="act-status">{actLabel}</span> : null}
+          {dayHere && view === "script" ? <span data-testid="day-status">{dayHere}</span> : null}
           {labScene && view === "script" ? (
             <span>
               Scene Lab: {labProgressHere.count} of {labProgressHere.total}

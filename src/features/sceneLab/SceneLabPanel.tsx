@@ -6,6 +6,7 @@ import { Field } from "./LabFields";
 import { LINE_FLAGS } from "./lineFlags";
 import { MomentumBody, type MomentumProps } from "./MomentumBody";
 import { THEME_MARK, THEME_MARKS } from "../story/theme";
+import { DAY_KEY, FLASHBACK_KEY, TIME_KEY, TIMES } from "../story/timeline";
 import { LAB_SECTIONS, sceneProgress, sectionLetter, sectionProgress, type LabSection, type SceneLabEntry } from "./sceneLab";
 
 type Props = {
@@ -28,6 +29,8 @@ type Props = {
   onFlag: (lineId: string, key: string, on: boolean) => void;
   /** True while the panel plays its closing animation. */
   leaving?: boolean;
+  /** The story day of the nearest earlier scene that has one. */
+  previousDay?: number | null;
 };
 
 
@@ -46,6 +49,7 @@ export function SceneLabPanel({
   lineFlags,
   onFlag,
   leaving = false,
+  previousDay = null,
 }: Props) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set([LAB_SECTIONS[0]!.id]));
   const toggle = (id: string) =>
@@ -111,7 +115,12 @@ export function SceneLabPanel({
           <p className="px-1 text-caption text-text-tertiary">
             Questions to think with, for this scene. Answer any, in any order, or none.
           </p>
-          <StoryStrip answers={entry?.answers ?? {}} readOnly={readOnly} onChange={(key, value) => onChange(scene.id, key, value)} />
+          <StoryStrip
+            answers={entry?.answers ?? {}}
+            readOnly={readOnly}
+            previousDay={previousDay}
+            onChange={(key, value) => onChange(scene.id, key, value)}
+          />
           {LAB_SECTIONS.map((section, index) => (
             <Section
               key={section.id}
@@ -309,15 +318,78 @@ function LineFlagsCard({
 function StoryStrip(props: {
   answers: Readonly<Record<string, string>>;
   readOnly: boolean;
+  previousDay: number | null;
   onChange: (key: string, value: string) => void;
 }) {
+  const { answers, readOnly, previousDay, onChange } = props;
+  const day = answers[DAY_KEY] ?? "";
+  const flashback = answers[FLASHBACK_KEY] === "yes";
+  const small =
+    "rounded-full border border-border-strong px-2.5 py-1 text-caption text-text-secondary transition-colors hover:border-accent/60 disabled:opacity-60";
   return (
-    <section aria-label="This scene in the story" className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2.5">
+    <section
+      aria-label="This scene in the story"
+      className="flex flex-col gap-2.5 rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2.5"
+    >
+      <div role="group" aria-label="Story day" className="flex flex-col gap-1.5">
+        <span className="text-caption text-text-secondary">Story day</span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <label className="flex items-center gap-1 text-caption text-text-secondary">
+            Day
+            <input
+              aria-label="Day number"
+              inputMode="numeric"
+              placeholder="?"
+              disabled={readOnly}
+              className="w-12 rounded-lg border border-border-subtle bg-bg-sunken px-2 py-1 text-center text-meta text-text-primary placeholder:text-text-tertiary focus:border-accent focus:outline-none"
+              value={day}
+              // Whole numbers only; a minus sign is allowed for days before the story starts.
+              onChange={(e) => onChange(DAY_KEY, e.target.value.replace(/[^\d-]/g, "").replace(/(?!^)-/g, ""))}
+            />
+          </label>
+          <select
+            aria-label="Time of day"
+            disabled={readOnly}
+            className="rounded-lg border border-border-subtle bg-bg-sunken px-1.5 py-1 text-caption text-text-primary focus:border-accent focus:outline-none"
+            value={answers[TIME_KEY] ?? ""}
+            onChange={(e) => onChange(TIME_KEY, e.target.value)}
+          >
+            <option value="">Time of day</option>
+            {TIMES.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            aria-pressed={flashback}
+            disabled={readOnly}
+            className={
+              "rounded-full border px-2.5 py-1 text-caption transition-colors disabled:opacity-60 " +
+              (flashback ? "border-accent bg-accent-subtle font-semibold text-accent" : "border-border-strong text-text-secondary hover:border-accent/60")
+            }
+            onClick={() => onChange(FLASHBACK_KEY, flashback ? "" : "yes")}
+          >
+            Flashback
+          </button>
+        </div>
+        {day === "" && previousDay !== null ? (
+          <div className="flex flex-wrap gap-1.5">
+            <button type="button" disabled={readOnly} className={small} onClick={() => onChange(DAY_KEY, String(previousDay))}>
+              Same day (Day {previousDay})
+            </button>
+            <button type="button" disabled={readOnly} className={small} onClick={() => onChange(DAY_KEY, String(previousDay + 1))}>
+              Next day (Day {previousDay + 1})
+            </button>
+          </div>
+        ) : null}
+      </div>
       <Field
         field={{ key: THEME_MARK, kind: "choice", label: "Theme in this scene", options: THEME_MARKS }}
-        answers={props.answers}
-        readOnly={props.readOnly}
-        onChange={props.onChange}
+        answers={answers}
+        readOnly={readOnly}
+        onChange={onChange}
       />
     </section>
   );

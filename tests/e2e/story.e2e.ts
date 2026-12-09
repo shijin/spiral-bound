@@ -37,3 +37,31 @@ test("the story's theme is kept, and scenes marked in the Scene Lab are gathered
     page.getByRole("complementary", { name: "Scene Lab" }).getByRole("button", { name: "Challenges it" }),
   ).toHaveAttribute("aria-pressed", "true");
 });
+
+test("each scene gets a story day in the Scene Lab, shown on the Story timeline", async ({ page }) => {
+  await page.goto("/");
+  const cards = page.locator("[data-testid=scene-card] > button:first-of-type");
+  await expect(cards).toHaveCount(2);
+
+  // The first scene: Day 1, at night.
+  await cards.nth(0).click();
+  await page.getByRole("button", { name: "Scene Lab", exact: true }).click();
+  const strip = page.getByRole("complementary", { name: "Scene Lab" }).getByRole("region", { name: "This scene in the story" });
+  await strip.getByLabel("Day number").fill("1");
+  await strip.getByLabel("Time of day").selectOption("night");
+  await expect(page.getByTestId("day-status")).toHaveText("Day 1 · Night");
+
+  // The second scene offers the day before it.
+  await cards.nth(1).click();
+  await expect(strip.getByLabel("Day number")).toHaveValue("");
+  await strip.getByRole("button", { name: "Next day (Day 2)" }).click();
+  await expect(strip.getByLabel("Day number")).toHaveValue("2");
+
+  // The Story page shows both, and can show them in story order.
+  await page.getByRole("button", { name: "Story", exact: true }).click();
+  const timeline = page.getByRole("region", { name: "Timeline" });
+  await expect(timeline.getByTestId("timeline-count")).toContainText("2 of 2 scenes have a story day");
+  await expect(timeline.getByTestId("timeline-scene").first()).toContainText("Day 1");
+  await timeline.getByRole("radio", { name: "Story order" }).click();
+  await expect(timeline.getByTestId("timeline-scene").nth(1)).toContainText("Day 2");
+});
