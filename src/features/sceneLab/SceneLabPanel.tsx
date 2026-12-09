@@ -1,7 +1,9 @@
 import { useState } from "react";
 import type { SceneCard } from "../../editor/scenes/sceneList";
 import { CloseIcon } from "../../ui/icons";
+import type { CurrentLineInfo } from "../../editor/ScriptEditor";
 import { Field } from "./LabFields";
+import { LINE_FLAGS } from "./lineFlags";
 import { MomentumBody, type MomentumProps } from "./MomentumBody";
 import { LAB_SECTIONS, sceneProgress, sectionLetter, sectionProgress, type LabSection, type SceneLabEntry } from "./sceneLab";
 
@@ -18,6 +20,11 @@ type Props = {
   onOpenGlossary: (term: string) => void;
   /** Whether the loaded glossary has a term. */
   hasTerm: (term: string) => boolean;
+  /** The line the cursor is in, for flagging. */
+  line: CurrentLineInfo | null;
+  /** The flags on that line. */
+  lineFlags: readonly string[];
+  onFlag: (lineId: string, key: string, on: boolean) => void;
   /** True while the panel plays its closing animation. */
   leaving?: boolean;
 };
@@ -34,6 +41,9 @@ export function SceneLabPanel({
   onClose,
   onOpenGlossary,
   hasTerm,
+  line,
+  lineFlags,
+  onFlag,
   leaving = false,
 }: Props) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set([LAB_SECTIONS[0]!.id]));
@@ -117,6 +127,16 @@ export function SceneLabPanel({
           ))}
         </div>
       )}
+      {scene && line && line.type !== "sceneHeading" && line.text.trim() ? (
+        <LineFlagsCard
+          line={line}
+          flags={lineFlags}
+          readOnly={readOnly}
+          onFlag={onFlag}
+          term={LINE_TERMS.find(hasTerm) ?? null}
+          onOpenGlossary={onOpenGlossary}
+        />
+      ) : null}
     </aside>
   );
 }
@@ -208,6 +228,74 @@ function Section({
           )}
         </div>
       ) : null}
+    </section>
+  );
+}
+
+const LINE_TERMS = ["Earning Every Word", "Subtext"];
+
+// Flags for the line the cursor is in, kept at the foot of the panel while writing.
+function LineFlagsCard({
+  line,
+  flags,
+  readOnly,
+  onFlag,
+  term,
+  onOpenGlossary,
+}: {
+  line: CurrentLineInfo;
+  flags: readonly string[];
+  readOnly: boolean;
+  onFlag: (lineId: string, key: string, on: boolean) => void;
+  term: string | null;
+  onOpenGlossary: (term: string) => void;
+}) {
+  return (
+    <section
+      aria-label="This line"
+      className="shrink-0 border-t border-border-subtle bg-bg-elevated px-4 pt-2.5 pb-3 shadow-[0_-12px_24px_-16px_rgb(0_0_0/0.4)]"
+    >
+      <div className="flex items-center gap-2">
+        <h3 className="text-micro font-bold tracking-widest text-text-secondary uppercase">This line</h3>
+        <span className="min-w-0 flex-1 truncate text-caption text-text-tertiary" title={line.text}>
+          {line.speaker ? <b className="font-semibold text-text-secondary">{line.speaker}: </b> : null}
+          {line.text}
+        </span>
+        {term ? (
+          <button
+            type="button"
+            aria-label={`What is ${term.trim()}?`}
+            title={`Open "${term.trim()}" in the glossary`}
+            onClick={() => onOpenGlossary(term)}
+            className="grid size-5 shrink-0 place-items-center rounded-full border border-border-strong text-micro text-text-secondary transition-colors hover:border-accent hover:text-accent"
+          >
+            ?
+          </button>
+        ) : null}
+      </div>
+      <div role="group" aria-label="Flags for this line" className="mt-2 flex flex-wrap gap-1">
+        {LINE_FLAGS.map((flag) => {
+          const on = flags.includes(flag.key);
+          return (
+            <button
+              key={flag.key}
+              type="button"
+              aria-pressed={on}
+              disabled={readOnly}
+              onClick={() => onFlag(line.id, flag.key, !on)}
+              className={
+                "rounded-full border px-2 py-0.5 text-caption transition-colors disabled:opacity-60 " +
+                (on
+                  ? "border-accent bg-accent-subtle font-semibold text-accent"
+                  : "border-border-subtle text-text-secondary hover:border-accent/60")
+              }
+            >
+              {flag.label}
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-1.5 text-micro text-text-tertiary">A flag is only a note. It never changes the script.</p>
     </section>
   );
 }

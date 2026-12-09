@@ -223,6 +223,7 @@ export default function App() {
                 onSequencesChange={project.setSequences}
                 pegBadges={pegBadges}
                 labProgress={labProgress}
+                lineFlags={project.lineFlags}
                 onOutline={setOutline}
                 jumpTo={jumpTo}
               />
@@ -323,6 +324,9 @@ export default function App() {
               onClose={toggleLab}
               onOpenGlossary={showTerm}
               hasTerm={hasTerm}
+              line={outline?.currentLine ?? null}
+              lineFlags={outline?.currentLine ? (project.lineFlags.get(outline.currentLine.id) ?? []) : []}
+              onFlag={project.flagLine}
             />
           ) : null}
           {glossaryPanel.mounted ? (

@@ -42,6 +42,7 @@ import {
   writeSceneLab,
   type SceneLabEntry,
 } from "../sceneLab/sceneLab";
+import { readLineFlags, setLineFlag, writeLineFlags } from "../sceneLab/lineFlags";
 import { readNotes, writeNotes, type Note } from "../notebook/notes";
 import {
   THIS_APP,
@@ -149,6 +150,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
   const [characters, setCharactersState] = useState<Character[]>([]);
   const [sequences, setSequencesState] = useState<Sequence[]>([]);
   const [pegNotes, setPegNotesState] = useState<PegNote[]>([]);
+  const [lineFlags, setLineFlagsState] = useState<ReadonlyMap<string, readonly string[]>>(new Map());
   const [sceneLab, setSceneLabState] = useState<ReadonlyMap<string, SceneLabEntry>>(new Map());
   const [notes, setNotesState] = useState<Note[]>([]);
   const [sceneMeta, setSceneMetaState] = useState<ReadonlyMap<string, SceneMeta>>(new Map());
@@ -242,6 +244,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setSequencesState(readSequences(contents.otherEntries));
     setPegNotesState(readPegNotes(contents.otherEntries));
     setSceneLabState(readSceneLab(contents.otherEntries));
+    setLineFlagsState(readLineFlags(contents.otherEntries));
     setNotesState(readNotes(contents.otherEntries));
     setState((s) => ({
       status: "ready",
@@ -401,6 +404,19 @@ export function useProject({ makeNew, reopenLast }: Options) {
       const next = changeMomentum(readSceneLab(start.otherEntries), sceneId, name, key, value, new Date().toISOString());
       base.current = { ...start, otherEntries: writeSceneLab(start.otherEntries, next) };
       setSceneLabState(next);
+      markChanged();
+    },
+    [markChanged],
+  );
+
+  /** Turns one of the writer's flags on a line on or off. The line itself never changes. */
+  const flagLine = useCallback(
+    (lineId: string, key: string, on: boolean) => {
+      const start = base.current;
+      if (readOnlyRef.current || !start) return;
+      const next = setLineFlag(readLineFlags(start.otherEntries), lineId, key, on);
+      base.current = { ...start, otherEntries: writeLineFlags(start.otherEntries, next) };
+      setLineFlagsState(next);
       markChanged();
     },
     [markChanged],
@@ -756,6 +772,8 @@ export function useProject({ makeNew, reopenLast }: Options) {
     changeLabAnswer,
     changeMomentumAnswer,
     setSceneExtra,
+    lineFlags,
+    flagLine,
     notes,
     setNotes,
     onDocChange,

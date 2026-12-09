@@ -170,3 +170,26 @@
   left: calc(100% + 0.25in);
   white-space: nowrap;
 }
+
+/* The writer's line flags, as a small tag in the right margin. Only on screen. */
+.sp-el.sp-flagged {
+  position: relative;
+}
+
+.sp-el.sp-flagged::after {
+  content: attr(data-flags);
+  position: absolute;
+  top: 0.1em;
+  left: calc(6in - var(--sp-indent) + 0.15in);
+  width: 0.85in;
+  font-family: var(--font-sans);
+  font-size: 7pt;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+  white-space: normal;
+  pointer-events: none;
+  user-select: none;
+}

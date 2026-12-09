@@ -114,3 +114,33 @@ test("character momentum is kept for each character in the scene", async ({ page
   await people.getByRole("button", { name: "MEERA" }).click();
   await expect(lab.getByLabel("What do they carry in?")).toHaveValue("Guilt from last night");
 });
+
+test("a line can be flagged, and the flag shows beside it without changing the script", async ({ page }) => {
+  await page.goto("/");
+  const line = page.locator(".sp-dialogue", { hasText: "The last ferry leaves" });
+  await line.click();
+  await page.getByRole("button", { name: "Scene Lab", exact: true }).click();
+  const lab = page.getByRole("complementary", { name: "Scene Lab" });
+  const card = lab.getByRole("region", { name: "This line" });
+  await expect(card).toContainText("MEERA:");
+
+  const flags = card.getByRole("group", { name: "Flags for this line" });
+  await flags.getByRole("button", { name: "Builds subtext" }).click();
+  await flags.getByRole("button", { name: "Creates pushback" }).click();
+  await expect(flags.getByRole("button", { name: "Builds subtext" })).toHaveAttribute("aria-pressed", "true");
+  // Shown in checklist order, whatever order they were set in.
+  await expect(line).toHaveAttribute("data-flags", "Pushback · Subtext");
+  await expect(line).toHaveText("The last ferry leaves in ten minutes. Are you coming or not?");
+
+  await flags.getByRole("button", { name: "Creates pushback" }).click();
+  await expect(line).toHaveAttribute("data-flags", "Subtext");
+
+  // A scene heading has no flags.
+  await page.locator(".sp-sceneHeading").first().click();
+  await expect(card).toBeHidden();
+
+  // Kept with the project.
+  await expect.poll(() => storedEntry(page, "story/line-flags.json")).toContain("subtext");
+  await page.reload();
+  await expect(page.locator(".sp-dialogue", { hasText: "The last ferry leaves" })).toHaveAttribute("data-flags", "Subtext");
+});

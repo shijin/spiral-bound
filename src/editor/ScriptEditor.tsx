@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Node as PMNode } from "@tiptap/pm/model";
 import { createPortal } from "react-dom";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { UndoRedo } from "@tiptap/extensions";
@@ -23,6 +24,8 @@ import { planSceneMove, type SceneMeta } from "./scenes/sceneMeta";
 import type { Sequence } from "./scenes/sequences";
 import { linesOf, listScenes, sceneAt, type SceneCard } from "./scenes/sceneList";
 import { SceneNumbers, sceneNumbersKey } from "./scenes/SceneNumbers";
+import { LineFlagTags, lineFlagTagsKey } from "./scenes/LineFlagTags";
+import { flagTag } from "../features/sceneLab/lineFlags";
 import "./editor.css";
 
 type Props = {
@@ -56,6 +59,8 @@ type Props = {
   pegBadges?: ReadonlyMap<string, string>;
   /** Which Scene Lab sections are started, by heading id, for dots on the cards. */
   labProgress?: ReadonlyMap<string, readonly boolean[]>;
+  /** The writer's line flags, by element id, shown as tags beside the lines. */
+  lineFlags?: ReadonlyMap<string, readonly string[]>;
   /** Hears about the scenes, their pages and where the cursor is, for the Structure view. */
   onOutline?: (outline: ScriptOutline) => void;
   /** Asks the editor to go to a scene. The count lets the same scene be asked for twice. */
@@ -68,6 +73,15 @@ export type ScriptOutline = {
   readonly currentPage: number;
   /** The scene the cursor is in. */
   readonly currentSceneId: string | null;
+  /** The line the cursor is in, and who speaks it when it is part of a speech. */
+  readonly currentLine: CurrentLineInfo | null;
+};
+
+export type CurrentLineInfo = {
+  readonly id: string;
+  readonly type: string;
+  readonly text: string;
+  readonly speaker: string | null;
 };
 
 const WORDS = /\S+/g;
@@ -92,6 +106,7 @@ export function ScriptEditor({
   pegBadges,
   onOutline,
   labProgress,
+  lineFlags,
   jumpTo = null,
 }: Props) {
   // Converted once on first render. After that the editor owns the text,
@@ -104,7 +119,7 @@ export function ScriptEditor({
   }, [onDocChange]);
 
   const editor = useEditor({
-    extensions: [...screenplaySchemaExtensions, ScreenplayKeys, SmartInput, Autocomplete, UniqueIds, PageBreaks, CurrentLine, SceneNumbers, UndoRedo],
+    extensions: [...screenplaySchemaExtensions, ScreenplayKeys, SmartInput, Autocomplete, UniqueIds, PageBreaks, CurrentLine, SceneNumbers, LineFlagTags, UndoRedo],
     content,
     autofocus: autoFocus ? "start" : false,
     onUpdate: ({ editor: e }) => {
@@ -143,6 +158,23 @@ export function ScriptEditor({
   });
   const currentScene = sceneAt(cards, cursorIndex ?? 0);
   const currentSceneId = currentScene?.id ?? null;
+  // The id of the line the cursor is in. A string, so the editor only re-renders when it changes.
+  const currentLineId = useEditorState({
+    editor,
+    selector: ({ editor: e }) => {
+      if (!e) return null;
+      const { $from } = e.state.selection;
+      return $from.depth > 0 ? String($from.node(1).attrs.id ?? "") || null : null;
+    },
+  });
+
+  // Line flag tags beside the lines. Not an undo step.
+  useEffect(() => {
+    if (!editor) return;
+    const tags = new Map<string, string>();
+    for (const [id, keys] of lineFlags ?? []) if (keys.length > 0) tags.set(id, flagTag(keys));
+    editor.view.dispatch(editor.state.tr.setMeta(lineFlagTagsKey, tags).setMeta("addToHistory", false));
+  }, [editor, lineFlags]);
 
   // Scene numbers in the margins, when the project shows them. Not an undo step.
   useEffect(() => {
@@ -217,8 +249,14 @@ export function ScriptEditor({
   }, [onOutline]);
   const totalPages = layout?.pages.length ?? 0;
   useEffect(() => {
-    onOutlineRef.current?.({ cards, totalPages, currentPage: page ?? 1, currentSceneId });
-  }, [cards, totalPages, page, currentSceneId]);
+    onOutlineRef.current?.({
+      cards,
+      totalPages,
+      currentPage: page ?? 1,
+      currentSceneId,
+      currentLine: editor && currentLineId ? describeLine(editor.state.doc, currentLineId) : null,
+    });
+  }, [editor, cards, totalPages, page, currentSceneId, currentLineId]);
 
   // A request from elsewhere in the app, such as a pinned tent peg, to show a scene.
   useEffect(() => {
@@ -268,4 +306,27 @@ export function ScriptEditor({
       </div>
     </div>
   );
+}
+
+/** The line with this id, with the cue of the speech it belongs to. */
+function describeLine(doc: PMNode, id: string): CurrentLineInfo | null {
+  let index = -1;
+  doc.forEach((node, _offset, i) => {
+    if (index === -1 && node.attrs.id === id) index = i;
+  });
+  if (index === -1) return null;
+  const node = doc.child(index);
+  const type = node.type.name;
+  let speaker: string | null = null;
+  if (type === "dialogue" || type === "parenthetical" || type === "character") {
+    for (let i = index; i >= 0; i--) {
+      const before = doc.child(i);
+      if (before.type.name === "character") {
+        speaker = before.textContent.trim() || null;
+        break;
+      }
+      if (before.type.name !== "dialogue" && before.type.name !== "parenthetical") break;
+    }
+  }
+  return { id, type, text: node.textContent, speaker };
 }
