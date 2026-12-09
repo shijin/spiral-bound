@@ -71,7 +71,7 @@ export function ReviewPanel(props: Props) {
       {!reviewAvailable() ? (
         <p className="text-meta text-text-secondary">Sharing is not set up in this copy of the app.</p>
       ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[26rem_1fr]">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
           <div className="flex flex-col gap-5">
             <NewShare {...props} onShared={setJustShared} />
             {fresh && isLive(fresh) ? <SharedNow share={fresh} /> : null}
@@ -121,7 +121,8 @@ function NewShare(props: Props & { onShared: (id: string) => void }) {
   return (
     <section aria-label="New share" className={cardClass}>
       <h3 className={headClass}>New share</h3>
-      <fieldset className="mt-3 flex flex-col gap-1.5">
+      {/* min-w-0: a fieldset otherwise grows to fit its widest option, and a long scene heading pushed it out of the card. */}
+      <fieldset className="mt-3 flex min-w-0 flex-col gap-1.5">
         <legend className="mb-1.5 text-caption text-text-secondary">What to share</legend>
         <label className="flex items-center gap-2 rounded-lg border border-border-subtle px-3 py-2 text-meta has-checked:border-accent has-checked:bg-accent-subtle">
           <input type="radio" name="share-kind" checked={kind === "script"} onChange={() => setKind("script")} className="accent-(--color-accent)" />
@@ -141,7 +142,7 @@ function NewShare(props: Props & { onShared: (id: string) => void }) {
         {kind === "scene" ? (
           <select
             aria-label="Scene to share"
-            className="mt-1 rounded-lg border border-border-subtle bg-bg-sunken px-2 py-1.5 text-meta text-text-primary"
+            className="mt-1 w-full min-w-0 truncate rounded-lg border border-border-subtle bg-bg-sunken px-2 py-1.5 text-meta text-text-primary"
             value={sceneId ?? ""}
             onChange={(e) => setPickedScene(e.target.value)}
           >
