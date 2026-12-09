@@ -34,7 +34,14 @@ import { changeSceneMeta, readSceneMeta, writeSceneMeta, type CardColor, type Sc
 import type { SceneNumberMode } from "../../core/model/project";
 import { readSequences, writeSequences, type Sequence } from "../../editor/scenes/sequences";
 import { changePegNote, readPegNotes, writePegNotes, type PegNote } from "../structure/tentPegs";
-import { changeAnswer, readSceneLab, writeSceneLab, type SceneLabEntry } from "../sceneLab/sceneLab";
+import {
+  changeAnswer,
+  changeExtraCast,
+  changeMomentum,
+  readSceneLab,
+  writeSceneLab,
+  type SceneLabEntry,
+} from "../sceneLab/sceneLab";
 import { readNotes, writeNotes, type Note } from "../notebook/notes";
 import {
   THIS_APP,
@@ -386,6 +393,32 @@ export function useProject({ makeNew, reopenLast }: Options) {
     [markChanged],
   );
 
+  /** One of the writer's momentum answers for a character in a scene. */
+  const changeMomentumAnswer = useCallback(
+    (sceneId: string, name: string, key: string, value: string) => {
+      const start = base.current;
+      if (readOnlyRef.current || !start) return;
+      const next = changeMomentum(readSceneLab(start.otherEntries), sceneId, name, key, value, new Date().toISOString());
+      base.current = { ...start, otherEntries: writeSceneLab(start.otherEntries, next) };
+      setSceneLabState(next);
+      markChanged();
+    },
+    [markChanged],
+  );
+
+  /** Adds a character with no lines to a scene's momentum, or takes them out. */
+  const setSceneExtra = useCallback(
+    (sceneId: string, name: string, present: boolean) => {
+      const start = base.current;
+      if (readOnlyRef.current || !start) return;
+      const next = changeExtraCast(readSceneLab(start.otherEntries), sceneId, name, present, new Date().toISOString());
+      base.current = { ...start, otherEntries: writeSceneLab(start.otherEntries, next) };
+      setSceneLabState(next);
+      markChanged();
+    },
+    [markChanged],
+  );
+
   /** The writer's outline and scene for one tent peg. */
   const changePeg = useCallback(
     (peg: string, change: { outline?: string; sceneId?: string | null }) => {
@@ -721,6 +754,8 @@ export function useProject({ makeNew, reopenLast }: Options) {
     changePeg,
     sceneLab,
     changeLabAnswer,
+    changeMomentumAnswer,
+    setSceneExtra,
     notes,
     setNotes,
     onDocChange,

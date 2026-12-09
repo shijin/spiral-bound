@@ -4,6 +4,9 @@ import {
   LAB_SECTIONS,
   SCENE_LAB_ENTRY,
   changeAnswer,
+  changeExtraCast,
+  changeMomentum,
+  castOfScene,
   readSceneLab,
   sceneProgress,
   sectionLetter,
@@ -47,14 +50,14 @@ describe("progress", () => {
   const value = LAB_SECTIONS.find((s) => s.id === "value")!;
 
   it("counts a charge on its own as an answer", () => {
-    expect(sectionProgress({ ["value.opens" + CHARGE_SUFFIX]: "+" }, value).answered).toBe(1);
+    expect(sectionProgress({ id: "s", answers: { ["value.opens" + CHARGE_SUFFIX]: "+" } }, value).answered).toBe(1);
   });
 
   it("counts sections started, never a score", () => {
     const none = sceneProgress(undefined);
     expect(none.count).toBe(0);
     expect(none.total).toBe(LAB_SECTIONS.length);
-    const some = sceneProgress({ "acr.action": "Run", "elle.enter": "Late" });
+    const some = sceneProgress({ id: "s", answers: { "acr.action": "Run", "elle.enter": "Late" } });
     expect(some.count).toBe(2);
     expect(some.started[0]).toBe(true);
   });
@@ -62,6 +65,49 @@ describe("progress", () => {
   it("every question has a unique key and every section a letter", () => {
     const keys = LAB_SECTIONS.flatMap((s) => s.fields.map((f) => f.key));
     expect(new Set(keys).size).toBe(keys.length);
-    expect(LAB_SECTIONS.map((_, i) => sectionLetter(i)).join("")).toBe("ABCDE");
+    expect(LAB_SECTIONS.map((_, i) => sectionLetter(i)).join("")).toBe("ABCDEF");
+  });
+});
+
+describe("character momentum", () => {
+  const el = (id: string, type: string, text: string) =>
+    ({ id, type, content: [{ text }] }) as never;
+  const elements = [
+    el("h1", "sceneHeading", "INT. FERRY - NIGHT"),
+    el("c1", "character", "Meera"),
+    el("d1", "dialogue", "Hello."),
+    el("c2", "character", "ARJUN (O.S.)"),
+    el("c3", "character", "MEERA (CONT'D)"),
+    el("h2", "sceneHeading", "EXT. JETTY - NIGHT"),
+    el("c4", "character", "RAVI"),
+  ];
+
+  it("lists who speaks in the scene, in order, then the writer's additions", () => {
+    expect(castOfScene(elements, "h1")).toEqual(["MEERA", "ARJUN"]);
+    expect(castOfScene(elements, "h1", ["BOATMAN", "ARJUN"])).toEqual(["MEERA", "ARJUN", "BOATMAN"]);
+    expect(castOfScene(elements, "h2")).toEqual(["RAVI"]);
+    expect(castOfScene(elements, "missing")).toEqual([]);
+  });
+
+  it("keeps answers per character and counts characters started", () => {
+    let lab = changeMomentum(new Map(), "h1", "Meera", "carriesIn", "Guilt", NOW);
+    lab = changeMomentum(lab, "h1", "MEERA", "active.wound", "1", NOW);
+    lab = changeMomentum(lab, "h1", "Arjun", "change", "  ", NOW);
+    const entry = readSceneLab(writeSceneLab(new Map(), lab)).get("h1");
+    expect(entry?.momentum?.MEERA).toEqual({ carriesIn: "Guilt", "active.wound": "1" });
+    const momentum = LAB_SECTIONS.find((s) => s.kind === "momentum")!;
+    expect(sectionProgress(entry, momentum).answered).toBe(1);
+    expect(sceneProgress(entry).count).toBe(1);
+  });
+
+  it("taking an added character out keeps what was written about them", () => {
+    let lab = changeExtraCast(new Map(), "h1", "Boatman", true, NOW);
+    lab = changeMomentum(lab, "h1", "BOATMAN", "carriesIn", "Fear", NOW);
+    lab = changeExtraCast(lab, "h1", "boatman", false, NOW);
+    expect(lab.get("h1")?.extraCast).toEqual([]);
+    expect(lab.get("h1")?.momentum?.BOATMAN?.carriesIn).toBe("Fear");
+    // A scene with only an added character is still written to the file.
+    const only = changeExtraCast(new Map(), "h2", "Boatman", true, NOW);
+    expect(readSceneLab(writeSceneLab(new Map(), only)).get("h2")?.extraCast).toEqual(["BOATMAN"]);
   });
 });

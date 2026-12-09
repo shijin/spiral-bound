@@ -1,23 +1,18 @@
 import { useState } from "react";
 import type { SceneCard } from "../../editor/scenes/sceneList";
 import { CloseIcon } from "../../ui/icons";
-import {
-  CHARGE_SUFFIX,
-  LAB_SECTIONS,
-  sceneProgress,
-  sectionLetter,
-  sectionProgress,
-  type Charge,
-  type LabField,
-  type LabSection,
-} from "./sceneLab";
+import { Field } from "./LabFields";
+import { MomentumBody, type MomentumProps } from "./MomentumBody";
+import { LAB_SECTIONS, sceneProgress, sectionLetter, sectionProgress, type LabSection, type SceneLabEntry } from "./sceneLab";
 
 type Props = {
   /** The scene the cursor is in, or null before the script has a scene. */
   scene: SceneCard | null;
-  answers: Readonly<Record<string, string>>;
+  entry: SceneLabEntry | undefined;
   readOnly?: boolean;
   onChange: (sceneId: string, key: string, value: string) => void;
+  /** Who is in the scene, and the writer's notes on them. */
+  momentum: Omit<MomentumProps, "entry" | "readOnly" | "sceneId">;
   onClose: () => void;
   /** Opens the glossary at a term. */
   onOpenGlossary: (term: string) => void;
@@ -27,12 +22,20 @@ type Props = {
   leaving?: boolean;
 };
 
-const fieldClass =
-  "w-full resize-none rounded-lg border border-border-subtle bg-bg-sunken px-2.5 py-2 text-meta text-text-primary placeholder:text-text-tertiary transition-colors [field-sizing:content] focus:border-accent focus:outline-none disabled:opacity-60";
 
 // The writer's thinking about the scene they are in, kept beside the page.
 // Every answer is the writer's own: nothing here is required, scored or judged.
-export function SceneLabPanel({ scene, answers, readOnly = false, onChange, onClose, onOpenGlossary, hasTerm, leaving = false }: Props) {
+export function SceneLabPanel({
+  scene,
+  entry,
+  readOnly = false,
+  onChange,
+  momentum,
+  onClose,
+  onOpenGlossary,
+  hasTerm,
+  leaving = false,
+}: Props) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set([LAB_SECTIONS[0]!.id]));
   const toggle = (id: string) =>
     setOpen((was) => {
@@ -41,7 +44,7 @@ export function SceneLabPanel({ scene, answers, readOnly = false, onChange, onCl
       else next.add(id);
       return next;
     });
-  const progress = sceneProgress(answers);
+  const progress = sceneProgress(entry);
 
   return (
     <aside
@@ -104,9 +107,10 @@ export function SceneLabPanel({ scene, answers, readOnly = false, onChange, onCl
               letter={sectionLetter(index)}
               expanded={open.has(section.id)}
               onToggle={() => toggle(section.id)}
-              answers={answers}
+              entry={entry}
               readOnly={readOnly}
               onChange={(key, value) => onChange(scene.id, key, value)}
+              momentum={{ ...momentum, entry, readOnly, sceneId: scene.id }}
               term={section.terms.find(hasTerm) ?? null}
               onOpenGlossary={onOpenGlossary}
             />
@@ -122,9 +126,10 @@ function Section({
   letter,
   expanded,
   onToggle,
-  answers,
+  entry,
   readOnly,
   onChange,
+  momentum,
   term,
   onOpenGlossary,
 }: {
@@ -132,13 +137,22 @@ function Section({
   letter: string;
   expanded: boolean;
   onToggle: () => void;
-  answers: Readonly<Record<string, string>>;
+  entry: SceneLabEntry | undefined;
   readOnly: boolean;
   onChange: (key: string, value: string) => void;
+  momentum: MomentumProps;
   term: string | null;
   onOpenGlossary: (term: string) => void;
 }) {
-  const { answered, total } = sectionProgress(answers, section);
+  const { answered, total } = sectionProgress(entry, section);
+  const status =
+    answered === 0
+      ? "Not started"
+      : section.kind === "momentum"
+        ? `${answered} ${answered === 1 ? "character" : "characters"}`
+        : answered === total
+          ? "All answered"
+          : `${answered} of ${total}`;
   const bodyId = `lab-${section.id}`;
   return (
     <section
@@ -161,7 +175,7 @@ function Section({
           </span>
           <span className="flex-1 truncate text-label font-semibold">{section.title}</span>
           <span className={"text-caption " + (answered > 0 ? "text-success" : "text-text-tertiary")}>
-            {answered === 0 ? "Not started" : answered === total ? "All answered" : `${answered} of ${total}`}
+            {status}
           </span>
         </button>
         {term ? (
@@ -179,123 +193,21 @@ function Section({
       {expanded ? (
         <div id={bodyId} className="flex animate-reveal flex-col gap-3 border-t border-border-subtle px-3 pt-2.5 pb-3">
           {section.intro ? <p className="text-caption text-text-tertiary">{section.intro}</p> : null}
-          {section.fields.map((field) => (
-            <Field key={field.key} field={field} answers={answers} readOnly={readOnly} onChange={onChange} />
-          ))}
+          {section.kind === "momentum" ? (
+            <MomentumBody {...momentum} fields={section.fields} />
+          ) : (
+            section.fields.map((field) => (
+              <Field
+                key={field.key}
+                field={field}
+                answers={entry?.answers ?? {}}
+                readOnly={readOnly}
+                onChange={onChange}
+              />
+            ))
+          )}
         </div>
       ) : null}
     </section>
-  );
-}
-
-function Field({
-  field,
-  answers,
-  readOnly,
-  onChange,
-}: {
-  field: LabField;
-  answers: Readonly<Record<string, string>>;
-  readOnly: boolean;
-  onChange: (key: string, value: string) => void;
-}) {
-  const id = `lab-field-${field.key.replace(/\W/g, "-")}`;
-  const value = answers[field.key] ?? "";
-
-  if (field.kind === "choice") {
-    return (
-      <div role="group" aria-label={field.label} className="flex flex-col gap-1.5">
-        <span className="text-caption text-text-secondary">{field.label}</span>
-        <div className="flex gap-1.5">
-          {field.options.map((option) => {
-            const on = value === option.value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={on}
-                disabled={readOnly}
-                // Pressing the chosen answer again clears it.
-                onClick={() => onChange(field.key, on ? "" : option.value)}
-                className={
-                  "rounded-full border px-3 py-1 text-caption transition-colors disabled:opacity-60 " +
-                  (on
-                    ? "border-accent bg-accent-subtle font-semibold text-accent"
-                    : "border-border-strong text-text-secondary hover:border-accent/60")
-                }
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
-
-  if (field.kind === "charge") {
-    const chargeKey = field.key + CHARGE_SUFFIX;
-    const charge = (answers[chargeKey] ?? "") as Charge;
-    const signs: { sign: Charge; label: string; text: string }[] = [
-      { sign: "+", label: "Positive", text: "+" },
-      { sign: "-", label: "Negative", text: "−" },
-    ];
-    return (
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={id} className="text-caption text-text-secondary">
-          {field.label}
-        </label>
-        <div className="flex gap-1.5">
-          <input
-            id={id}
-            value={value}
-            disabled={readOnly}
-            placeholder={field.hint}
-            onChange={(e) => onChange(field.key, e.target.value)}
-            className={fieldClass}
-          />
-          {signs.map(({ sign, label, text }) => {
-            const on = charge === sign;
-            return (
-              <button
-                key={sign}
-                type="button"
-                aria-label={`${label}: ${field.label}`}
-                aria-pressed={on}
-                disabled={readOnly}
-                onClick={() => onChange(chargeKey, on ? "" : sign)}
-                className={
-                  "w-9 shrink-0 rounded-lg border text-label font-bold transition-colors disabled:opacity-60 " +
-                  (on
-                    ? sign === "+"
-                      ? "border-success bg-success/10 text-success"
-                      : "border-accent bg-accent-subtle text-accent"
-                    : "border-border-subtle text-text-tertiary hover:border-border-strong")
-                }
-              >
-                {text}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-caption text-text-secondary">
-        {field.label}
-      </label>
-      <textarea
-        id={id}
-        rows={1}
-        value={value}
-        disabled={readOnly}
-        placeholder={field.hint}
-        onChange={(e) => onChange(field.key, e.target.value)}
-        className={fieldClass}
-      />
-    </div>
   );
 }

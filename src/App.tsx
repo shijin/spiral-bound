@@ -4,7 +4,8 @@ import { PAGE_LAYOUTS } from "./core/layout/pageSpec";
 import { ScriptEditor, type ScriptOutline } from "./editor/ScriptEditor";
 import { StructurePanel } from "./features/structure/StructurePanel";
 import { SceneLabPanel } from "./features/sceneLab/SceneLabPanel";
-import { sceneProgress } from "./features/sceneLab/sceneLab";
+import { castOfScene, sceneProgress } from "./features/sceneLab/sceneLab";
+import { nameKey } from "./features/characters/characters";
 import { LabIcon } from "./ui/icons";
 import { Tip } from "./ui/Tip";
 import { ACT_NAMES, actAt, actBands, percentAt, pinnedPercents, timelinePositions } from "./features/structure/tentPegs";
@@ -107,9 +108,27 @@ export default function App() {
       : null;
 
   const hasTerm = (term: string) => (glossary.glossary ? findTerm(glossary.glossary.terms, term) !== null : false);
-  const labProgress = new Map([...project.sceneLab].map(([id, entry]) => [id, sceneProgress(entry.answers).started] as const));
+  const labProgress = new Map([...project.sceneLab].map(([id, entry]) => [id, sceneProgress(entry).started] as const));
   const labScene = outline?.cards.find((c) => c.id === outline.currentSceneId) ?? null;
-  const labAnswers = labScene ? (project.sceneLab.get(labScene.id)?.answers ?? {}) : {};
+  const labEntry = labScene ? project.sceneLab.get(labScene.id) : undefined;
+  const labProgressHere = sceneProgress(labEntry);
+  // Worked out only while the Scene Lab is showing.
+  const labElements = labPanel.mounted ? (project.snapshot()?.screenplay.elements ?? []) : [];
+  const labCast = labScene ? castOfScene(labElements, labScene.id, labEntry?.extraCast) : [];
+  const everyone = labPanel.mounted
+    ? [
+        ...new Set([
+          ...castFromScript(labElements).map((c) => c.key),
+          ...project.characters.map((c) => nameKey(c.name)).filter(Boolean),
+        ]),
+      ].sort()
+    : [];
+  const profileOf = (name: string) => {
+    const found = project.characters.find((c) => nameKey(c.name) === name);
+    return found
+      ? { name: found.name, ws: { wound: found.fields.wound, want: found.fields.want, worldview: found.fields.worldview } }
+      : null;
+  };
 
   const onFileCommand = (command: "save" | "save-as" | "open") => {
     if (command === "open") void project.openFile().then(() => setView("script"));
@@ -291,9 +310,16 @@ export default function App() {
             <SceneLabPanel
               leaving={labPanel.leaving}
               scene={labScene}
-              answers={labAnswers}
+              entry={labEntry}
               readOnly={project.readOnly}
               onChange={project.changeLabAnswer}
+              momentum={{
+                cast: labCast,
+                everyone,
+                profileOf,
+                onChange: project.changeMomentumAnswer,
+                onExtra: project.setSceneExtra,
+              }}
               onClose={toggleLab}
               onOpenGlossary={showTerm}
               hasTerm={hasTerm}
@@ -316,7 +342,7 @@ export default function App() {
           {actLabel && view === "script" ? <span data-testid="act-status">{actLabel}</span> : null}
           {labScene && view === "script" ? (
             <span>
-              Scene Lab: {sceneProgress(labAnswers).count} of {sceneProgress(labAnswers).total}
+              Scene Lab: {labProgressHere.count} of {labProgressHere.total}
             </span>
           ) : null}
           <FileStatus file={project.file} />

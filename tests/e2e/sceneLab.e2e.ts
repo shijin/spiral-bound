@@ -72,3 +72,45 @@ test("the Scene Lab follows the scene and keeps the writer's answers", async ({ 
   await page.getByRole("button", { name: "Title page" }).click();
   await expect(lab).toBeHidden();
 });
+
+test("character momentum is kept for each character in the scene", async ({ page }) => {
+  await page.goto("/");
+  const cards = page.locator("[data-testid=scene-card] > button:first-of-type");
+  await expect(cards).toHaveCount(2);
+  await cards.nth(0).click();
+  await page.getByRole("button", { name: "Scene Lab", exact: true }).click();
+  const lab = page.getByRole("complementary", { name: "Scene Lab" });
+  await lab.getByRole("button", { name: /^Character momentum/ }).click();
+
+  // Everyone who speaks in the scene, in the order they first speak.
+  const people = lab.getByRole("group", { name: "Characters in this scene" });
+  await expect(people.getByRole("button")).toHaveText(["AARJUN", "MMEERA"]);
+  await people.getByRole("button", { name: "MEERA" }).click();
+  await expect(people.getByRole("button", { name: "MEERA" })).toHaveAttribute("aria-pressed", "true");
+
+  await lab.getByRole("button", { name: "Wound in play" }).click();
+  await expect(lab.getByRole("button", { name: "Wound in play" })).toHaveAttribute("aria-pressed", "true");
+  await lab.getByLabel("What do they carry in?").fill("Guilt from last night");
+  await expect(lab.getByRole("button", { name: /^Character momentum/ })).toContainText("1 character");
+
+  // Arjun has his own answers.
+  await people.getByRole("button", { name: "ARJUN" }).click();
+  await expect(lab.getByLabel("What do they carry in?")).toHaveValue("");
+  await expect(lab.getByRole("button", { name: "Wound in play" })).toHaveAttribute("aria-pressed", "false");
+
+  // In a scene where no one speaks, someone can be added, and taken out again.
+  await cards.nth(1).click();
+  await expect(lab.getByText("No one speaks in this scene yet.")).toBeVisible();
+  await lab.getByLabel("Add a character with no lines").selectOption("MEERA");
+  await expect(people.getByRole("button", { name: "MEERA", exact: true })).toBeVisible();
+  await people.getByRole("button", { name: "Take MEERA out of this scene" }).click();
+  await expect(people).toBeHidden();
+
+  // Kept with the project.
+  await expect.poll(() => storedEntry(page, "story/scene-lab.json")).toContain("Guilt from last night");
+  await page.reload();
+  await cards.nth(0).click();
+  await lab.getByRole("button", { name: /^Character momentum/ }).click();
+  await people.getByRole("button", { name: "MEERA" }).click();
+  await expect(lab.getByLabel("What do they carry in?")).toHaveValue("Guilt from last night");
+});
