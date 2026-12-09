@@ -37,3 +37,45 @@ test("characters from the script get profiles that are kept", async ({ page }) =
   await expect(list.getByRole("button", { name: /Ravi/ })).toHaveCount(0);
   await expect(list.getByRole("button", { name: /MEERA/ })).toBeVisible();
 });
+
+test("relationships between characters are kept, with turns in story order", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".sp-page > p").first()).toBeVisible();
+  await page.getByRole("button", { name: "Characters" }).click();
+  await page.getByRole("tab", { name: "Relationships" }).click();
+
+  // Start one between the two people in the demo scene.
+  const form = page.getByRole("form", { name: "New relationship" });
+  await form.getByLabel("First character").selectOption("MEERA");
+  await form.getByLabel("Second character").selectOption("ARJUN");
+  await form.getByRole("button", { name: "+ Add relationship" }).click();
+  const card = page.getByRole("article", { name: "MEERA and ARJUN" });
+  await expect(card).toBeVisible();
+
+  // Kinds, the writer's own word, and what is between them.
+  await card.getByRole("button", { name: "Secret" }).click();
+  await expect(card.getByRole("button", { name: "Secret" })).toHaveAttribute("aria-pressed", "true");
+  await card.getByLabel("Your own word for MEERA and ARJUN").fill("Debt");
+  await card.getByLabel("Your own word for MEERA and ARJUN").press("Enter");
+  await expect(card.getByRole("button", { name: /Debt/ })).toBeVisible();
+  await card.getByLabel("What is between them").fill("Childhood friends.");
+
+  // A turn pinned to the first scene.
+  await card.getByRole("button", { name: "+ Add a turn" }).click();
+  await card.getByLabel("Scene of this turn").selectOption({ index: 1 });
+  await card.getByLabel("What changes").fill("Trust cracks.");
+  await expect(page.getByRole("tab", { name: "Relationships (1)" })).toBeVisible();
+
+  // Kept after the app is opened again.
+  await expect(page.getByText(/Saved on this computer/)).toBeVisible({ timeout: 10_000 });
+  await page.reload();
+  await page.getByRole("button", { name: "Characters" }).click();
+  await expect(page.getByRole("tab", { name: "Relationships (1)" })).toHaveAttribute("aria-selected", "true");
+  await expect(card.getByLabel("What changes")).toHaveValue("Trust cracks.");
+  await expect(card.getByLabel("What is between them")).toHaveValue("Childhood friends.");
+
+  // Removing asks first.
+  await card.getByRole("button", { name: "Remove MEERA and ARJUN" }).click();
+  await card.getByRole("button", { name: "Yes, remove" }).click();
+  await expect(page.getByTestId("relationship")).toHaveCount(0);
+});

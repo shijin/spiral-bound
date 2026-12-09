@@ -13,7 +13,10 @@ import { Tip } from "./ui/Tip";
 import { ACT_NAMES, actAt, actBands, percentAt, pinnedPercents, timelinePositions } from "./features/structure/tentPegs";
 import { activeTemplate, templatesOnOffer } from "./features/structure/templates";
 import { KeystrokeMeter } from "./features/dev/KeystrokeMeter";
+import { CastView } from "./features/characters/CastView";
 import { CharactersPanel } from "./features/characters/CharactersPanel";
+import { RelationshipsPanel } from "./features/characters/RelationshipsPanel";
+import { peopleOf } from "./features/characters/relationships";
 import { castFromScript } from "./features/characters/characters";
 import { GlossaryPanel, type TermRequest } from "./features/glossary/GlossaryPanel";
 import { findTerm } from "./features/glossary/glossary";
@@ -120,6 +123,8 @@ export default function App() {
         })()
       : null;
 
+  // Read from the script only while the Cast view is showing.
+  const castNow = view === "characters" ? castFromScript(project.snapshot()?.screenplay.elements ?? []) : [];
   const hasTerm = (term: string) => (glossary.glossary ? findTerm(glossary.glossary.terms, term) !== null : false);
   const labProgress = new Map([...project.sceneLab].map(([id, entry]) => [id, sceneProgress(entry).started] as const));
   const labScene = outline?.cards.find((c) => c.id === outline.currentSceneId) ?? null;
@@ -282,15 +287,29 @@ export default function App() {
               />
             ) : null}
             {view === "characters" ? (
-              <CharactersPanel
-                characters={project.characters}
-                cast={castFromScript(project.snapshot()?.screenplay.elements ?? [])}
-                readOnly={project.readOnly}
-                onChange={project.setCharacters}
-                explain={{
-                  has: (term) => (glossary.glossary ? findTerm(glossary.glossary.terms, term) !== null : false),
-                  show: showTerm,
-                }}
+              <CastView
+                relationshipCount={project.relationships.length}
+                characters={
+                  <CharactersPanel
+                    characters={project.characters}
+                    cast={castNow}
+                    readOnly={project.readOnly}
+                    onChange={project.setCharacters}
+                    explain={{
+                      has: (term) => (glossary.glossary ? findTerm(glossary.glossary.terms, term) !== null : false),
+                      show: showTerm,
+                    }}
+                  />
+                }
+                relationships={
+                  <RelationshipsPanel
+                    relationships={project.relationships}
+                    people={peopleOf(castNow, project.characters)}
+                    cards={outline?.cards ?? []}
+                    readOnly={project.readOnly}
+                    onChange={project.setRelationships}
+                  />
+                }
               />
             ) : null}
             {view === "notes" ? (

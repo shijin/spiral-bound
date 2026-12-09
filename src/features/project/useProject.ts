@@ -30,6 +30,7 @@ import { readFountain } from "../import/fountain";
 import { duplicateProject, makeImportedProject, makeNewProject, retitleProject, type NewProjectOptions } from "./newProject";
 import { lockProject } from "../../platform/locks/projectLock";
 import { readCharacters, writeCharacters, type Character } from "../characters/characters";
+import { readRelationships, writeRelationships, type Relationship } from "../characters/relationships";
 import { changeSceneMeta, readSceneMeta, writeSceneMeta, type CardColor, type SceneMeta } from "../../editor/scenes/sceneMeta";
 import type { SceneNumberMode } from "../../core/model/project";
 import { readSequences, writeSequences, type Sequence } from "../../editor/scenes/sequences";
@@ -149,6 +150,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
   const [titlePage, setTitlePageState] = useState<TitlePage>({ authors: [] });
   const [revisions, setRevisions] = useState<Revision[]>([]);
   const [characters, setCharactersState] = useState<Character[]>([]);
+  const [relationships, setRelationshipsState] = useState<Relationship[]>([]);
   const [sequences, setSequencesState] = useState<Sequence[]>([]);
   const [pegNotes, setPegNotesState] = useState<PegNote[]>([]);
   const [structureChoice, setStructureChoiceState] = useState<StructureChoice | null>(null);
@@ -242,6 +244,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setTitlePageState(contents.screenplay.titlePage);
     setRevisions(listRevisions(contents));
     setCharactersState(readCharacters(contents.otherEntries).characters);
+    setRelationshipsState(readRelationships(contents.otherEntries));
     setSceneMetaState(readSceneMeta(contents.otherEntries));
     setSequencesState(readSequences(contents.otherEntries));
     setPegNotesState(readPegNotes(contents.otherEntries));
@@ -467,6 +470,18 @@ export function useProject({ makeNew, reopenLast }: Options) {
       }
       base.current = { ...start, otherEntries: entries };
       setStructureChoiceState(next);
+      markChanged();
+    },
+    [markChanged],
+  );
+
+  /** Keeps the relationships between characters with the project. */
+  const setRelationships = useCallback(
+    (next: Relationship[]) => {
+      const start = base.current;
+      if (readOnlyRef.current || !start) return;
+      base.current = { ...start, otherEntries: writeRelationships(start.otherEntries, next) };
+      setRelationshipsState(next);
       markChanged();
     },
     [markChanged],
@@ -785,6 +800,8 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setTitlePage,
     characters,
     setCharacters,
+    relationships,
+    setRelationships,
     sceneMeta,
     setSceneMeta,
     setSceneNumbers,
