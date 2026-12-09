@@ -164,6 +164,6 @@ test("a reviewer opens the link with the passcode, reads the script and comments
   await expect(page.getByText(/Saved on this computer/)).toBeVisible({ timeout: 10_000 });
   await page.reload();
   await expect(page.getByTestId("open-comments")).toHaveText("1");
-  await page.getByRole("button", { name: "Notebook", exact: true }).click();
+  await page.getByRole("button", { name: "Notes: Notebook" }).click();
   await expect(page.getByText("Review from Anu")).toBeVisible();
 });

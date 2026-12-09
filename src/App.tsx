@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type KeyboardEvent } from "react";
 import { PRODUCT_NAME } from "./config/product";
 import { PAGE_LAYOUTS } from "./core/layout/pageSpec";
 import { ScriptEditor, type ScriptOutline } from "./editor/ScriptEditor";
@@ -227,14 +227,37 @@ export default function App() {
     setJumpTo((j) => ({ sceneId, count: (j?.count ?? 0) + 1 }));
   };
 
+  // Escape closes the side panel that has the keyboard, and puts the writer back on the page.
+  const closePanelOnEscape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || !(event.target instanceof Element)) return;
+    const panel = event.target.closest("aside")?.getAttribute("aria-label");
+    if (panel === "Glossary") setGlossaryOpen(false);
+    else if (panel === "Scene Lab") showLab(false);
+    else if (panel === "Review comments") showComments(false);
+    else return;
+    event.preventDefault();
+    if (view === "script") document.querySelector<HTMLElement>(".sp-page")?.focus();
+  };
+
   const onFileCommand = (command: "save" | "save-as" | "open") => {
     if (command === "open") void project.openFile().then(() => setView("script"));
     else void project.saveToFile(command);
   };
 
   return (
-    <div className="flex h-screen bg-bg text-text-primary">
-      <h1 className="sr-only">{PRODUCT_NAME}</h1>
+    <div className="flex h-screen bg-bg text-text-primary" onKeyDown={closePanelOnEscape}>
+      {/* The first thing Tab reaches, so keyboard users need not step through the whole rail. */}
+      <a
+        href="#main-content"
+        className="sr-only z-50 rounded-lg bg-accent px-3 py-2 text-label font-semibold text-on-primary focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        onClick={(e) => {
+          e.preventDefault();
+          const page = view === "script" ? document.querySelector<HTMLElement>(".sp-page") : null;
+          (page ?? document.getElementById("main-content"))?.focus();
+        }}
+      >
+        Skip to {view === "script" ? "the script" : "the main content"}
+      </a>
       <UpdateReady saveNow={project.saveNow} />
       <SideRail
         view={view}
@@ -249,6 +272,7 @@ export default function App() {
           ref={setBar}
           className="relative z-10 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border-subtle bg-bg px-4"
         >
+          <h1 className="sr-only">{PRODUCT_NAME}</h1>
           <div ref={setBarLeft} className="flex max-w-72 min-w-32 flex-col">
             <span className="truncate text-label font-semibold tracking-wide">{title}</span>
             <span className="truncate text-micro text-text-tertiary">{details}</span>
@@ -295,7 +319,7 @@ export default function App() {
               >
                 <ReviewIcon />
                 {openComments > 0 ? (
-                  <span data-testid="open-comments" className="rounded-full bg-accent px-1.5 text-micro font-bold text-white">
+                  <span data-testid="open-comments" className="rounded-full bg-accent px-1.5 text-micro font-bold text-on-primary">
                     {openComments}
                   </span>
                 ) : null}
@@ -324,7 +348,7 @@ export default function App() {
         <div className="flex min-h-0 flex-1">
           {/* The scene cards, filled by the script editor. */}
           <div ref={setScenesSlot} hidden={view !== "script"} className="shrink-0" />
-          <main ref={setPageArea} className="min-h-0 min-w-0 flex-1 overflow-auto bg-desk">
+          <main id="main-content" tabIndex={-1} ref={setPageArea} className="min-h-0 min-w-0 flex-1 overflow-auto bg-desk outline-none">
             {/* The editor stays mounted while other views are open, so its
                 text and undo history are kept. */}
             <div hidden={view !== "script"} className="animate-view-in">

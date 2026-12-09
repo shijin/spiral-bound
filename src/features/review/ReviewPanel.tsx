@@ -30,7 +30,7 @@ const headClass = "text-micro font-bold tracking-widest text-accent uppercase";
 const buttonClass =
   "inline-flex h-8 items-center rounded-lg border border-border-subtle bg-bg px-3 text-label font-medium text-text-primary transition-colors hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-50";
 const primaryClass =
-  "inline-flex h-9 items-center rounded-lg bg-accent px-4 text-label font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex h-9 items-center rounded-lg bg-accent px-4 text-label font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
 const fieldClass =
   "w-full resize-none rounded-lg border border-border-subtle bg-bg-sunken px-2.5 py-2 text-meta text-text-primary placeholder:text-text-tertiary [field-sizing:content] focus:border-accent focus:outline-none";
 

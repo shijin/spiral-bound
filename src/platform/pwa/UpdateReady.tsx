@@ -54,7 +54,7 @@ export function UpdateReady({ saveNow }: { saveNow: () => Promise<void> }) {
         type="button"
         disabled={busy}
         onClick={() => void update()}
-        className="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-label font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+        className="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-label font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:opacity-50"
       >
         {busy ? "Updating…" : "Update now"}
       </button>

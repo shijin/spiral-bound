@@ -20,7 +20,7 @@ test("the theme starts dark, switches to light, and is remembered", async ({ pag
   await page.goto("/");
   const html = page.locator("html");
   await expect(html).toHaveAttribute("data-theme", "dark");
-  await page.getByRole("button", { name: "Toggle light and dark" }).click();
+  await page.getByRole("button", { name: "Theme: switch light and dark" }).click();
   await expect(html).toHaveAttribute("data-theme", "light");
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "light");

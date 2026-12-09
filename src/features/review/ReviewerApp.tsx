@@ -22,7 +22,7 @@ type Stage =
 const buttonClass =
   "inline-flex h-8 items-center rounded-lg border border-border-subtle bg-bg px-3 text-label font-medium text-text-primary transition-colors hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-50";
 const primaryClass =
-  "inline-flex h-8 items-center rounded-lg bg-accent px-3.5 text-label font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex h-8 items-center rounded-lg bg-accent px-3.5 text-label font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
 const fieldClass =
   "w-full rounded-lg border border-border-subtle bg-bg-sunken px-2.5 py-2 text-meta text-text-primary placeholder:text-text-tertiary focus:border-accent focus:outline-none";
 
@@ -296,7 +296,7 @@ function Reader(props: {
                   {count > 0 ? (
                     <span
                       aria-label={`${count} ${count === 1 ? "comment" : "comments"}`}
-                      className="absolute top-0 -left-[0.55in] grid size-5 place-items-center rounded-full bg-accent font-sans text-micro font-bold text-white"
+                      className="absolute top-0 -left-[0.55in] grid size-5 place-items-center rounded-full bg-accent font-sans text-micro font-bold text-on-primary"
                     >
                       {count}
                     </span>

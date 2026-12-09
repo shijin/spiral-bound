@@ -274,7 +274,7 @@ function Timeline(props: {
     });
   return (
     <div
-      role="img"
+      role="group"
       aria-label="Tent peg timeline"
       className="relative h-64 rounded-2xl border border-border-subtle bg-bg-elevated px-6 shadow-lg shadow-black/10"
     >
@@ -298,7 +298,6 @@ function Timeline(props: {
             <button
               key={peg.name}
               type="button"
-              aria-label={`${peg.name}${at?.page ? `, page ${at.page}` : ""}`}
               onClick={() => props.onPick(peg.name)}
               className="group absolute bottom-[4.9rem] flex -translate-x-1/2 flex-col items-center"
               style={{ left: `${x}%` }}

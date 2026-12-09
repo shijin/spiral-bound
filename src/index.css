@@ -28,10 +28,13 @@
   --color-page-current: #fbf4ef;
   --color-text-primary: #141416;
   --color-text-secondary: #5f5c59;
-  --color-text-tertiary: #8f8b86;
+  /* Dark enough to read on every light surface (WCAG AA, 4.5 to 1). */
+  --color-text-tertiary: #6b6762;
   --color-border-subtle: #e6e3df;
   --color-border-strong: #d2cec8;
-  --color-accent: #e0451a;
+  /* A shade deeper than the highlight, so orange text and white text on
+     orange buttons are easy to read (WCAG AA). */
+  --color-accent: #c53a12;
   --color-accent-subtle: #fdeee7;
   /* The main button on a screen, such as Export PDF. */
   --color-primary: #0e0e10;
@@ -139,14 +142,15 @@
   --color-page-current: #ece6db;
   --color-text-primary: #ececee;
   --color-text-secondary: #a1a1aa;
-  --color-text-tertiary: #6e6e77;
+  --color-text-tertiary: #8a8a93;
   --color-border-subtle: #232327;
   --color-border-strong: #36363c;
   --color-accent: #ff5b22;
   --color-accent-subtle: #2a1710;
   --color-primary: #ff5b22;
   --color-primary-hover: #ff7440;
-  --color-on-primary: #ffffff;
+  /* Near-black on the bright orange: white there is too faint to read easily. */
+  --color-on-primary: #111113;
   --color-success: #5fd08a;
   --color-warning: #f0b44a;
   --color-error: #f47067;
@@ -172,6 +176,16 @@
     font-feature-settings: "cv01", "cv09", "cv11";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* A clear ring on whatever the keyboard is on. The script page has its own
+     current-line marker instead. */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  .sp-page:focus-visible {
+    outline: none;
   }
 
   ::selection {

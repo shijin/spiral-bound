@@ -11,8 +11,10 @@ const ITEMS: { view: View; label: string; name: string; Icon: ComponentType }[] 
   { view: "structure", label: "Structure", name: "Structure", Icon: StructureIcon },
   { view: "story", label: "Story", name: "Story", Icon: StoryIcon },
   { view: "lab", label: "Lab", name: "Scene Lab overview", Icon: LabIcon },
-  { view: "characters", label: "Cast", name: "Characters", Icon: CharactersIcon },
-  { view: "notes", label: "Notes", name: "Notebook", Icon: NotesIcon },
+  // Each name starts from the label on screen, so people who use voice
+  // control can say what they see.
+  { view: "characters", label: "Cast", name: "Cast and characters", Icon: CharactersIcon },
+  { view: "notes", label: "Notes", name: "Notes: Notebook", Icon: NotesIcon },
   { view: "title", label: "Title", name: "Title page", Icon: TitleIcon },
   { view: "drafts", label: "Drafts", name: "Drafts", Icon: DraftsIcon },
   { view: "review", label: "Review", name: "Review", Icon: ReviewIcon },
@@ -82,7 +84,7 @@ export function SideRail(props: {
           Install
         </button>
       ) : null}
-      <button type="button" aria-label="Toggle light and dark" className={itemClass(false)} onClick={toggleTheme}>
+      <button type="button" aria-label="Theme: switch light and dark" className={itemClass(false)} onClick={toggleTheme}>
         <ThemeIcon />
         Theme
       </button>
