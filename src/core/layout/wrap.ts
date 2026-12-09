@@ -10,8 +10,13 @@ export type Measure = (text: string) => number;
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
+// Plain English text: every character is one grapheme, so the slow grapheme
+// count can be skipped. This keeps layout of a long script quick.
+const PRINTABLE_ASCII = /^[\x20-\x7e]*$/;
+
 /** One column per visible character (grapheme), as in Courier. */
-export const monospaceMeasure: Measure = (text) => Array.from(segmenter.segment(text)).length;
+export const monospaceMeasure: Measure = (text) =>
+  PRINTABLE_ASCII.test(text) ? text.length : Array.from(segmenter.segment(text)).length;
 
 function graphemes(text: string): string[] {
   return Array.from(segmenter.segment(text), (s) => s.segment);

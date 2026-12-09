@@ -59,6 +59,14 @@ describe("wrapping", () => {
   it("counts a Malayalam conjunct as one column, not several code points", () => {
     expect(monospaceMeasure("ക്ഷ")).toBe(1);
   });
+
+  it("counts the same with the quick path for plain English as with the full count", () => {
+    expect(monospaceMeasure("INT. FERRY - CONTINUOUS")).toBe(23);
+    // Accents and combining marks are not plain ASCII, so they take the full count.
+    expect(monospaceMeasure("café")).toBe(4);
+    expect(monospaceMeasure("cafe\u0301")).toBe(4);
+    expect(monospaceMeasure("Hi ക്ഷ")).toBe(4);
+  });
 });
 
 describe("element layout", () => {
