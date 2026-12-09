@@ -5,6 +5,8 @@ import { ScriptEditor, type ScriptOutline } from "./editor/ScriptEditor";
 import { StructurePanel } from "./features/structure/StructurePanel";
 import { SceneLabPanel } from "./features/sceneLab/SceneLabPanel";
 import { castOfScene, sceneProgress } from "./features/sceneLab/sceneLab";
+import { LabOverview } from "./features/sceneLab/LabOverview";
+import { flaggedLinesByScene, overviewRows } from "./features/sceneLab/overview";
 import { nameKey } from "./features/characters/characters";
 import { LabIcon } from "./ui/icons";
 import { Tip } from "./ui/Tip";
@@ -68,6 +70,10 @@ export default function App() {
       localStorage.setItem(LAB_OPEN_KEY, was ? "0" : "1");
       return !was;
     });
+  const openLab = () => {
+    localStorage.setItem(LAB_OPEN_KEY, "1");
+    setLabOpen(true);
+  };
   const labPanel = usePresence(labOpen && view === "script");
   // The scenes and pages as the editor last laid them out, for the Structure view.
   const [outline, setOutline] = useState<ScriptOutline | null>(null);
@@ -128,6 +134,20 @@ export default function App() {
     return found
       ? { name: found.name, ws: { wound: found.fields.wound, want: found.fields.want, worldview: found.fields.worldview } }
       : null;
+  };
+
+  // The overview of every scene, worked out only while it is showing.
+  const labRows =
+    view === "lab" && outline
+      ? overviewRows(
+          outline.cards,
+          project.sceneLab,
+          flaggedLinesByScene(project.snapshot()?.screenplay.elements ?? [], project.lineFlags),
+        )
+      : [];
+  const goToScene = (sceneId: string) => {
+    setView("script");
+    setJumpTo((j) => ({ sceneId, count: (j?.count ?? 0) + 1 }));
   };
 
   const onFileCommand = (command: "save" | "save-as" | "open") => {
@@ -236,12 +256,19 @@ export default function App() {
                 outline={outline}
                 readOnly={project.readOnly}
                 onChange={project.changePeg}
-                onGoToScene={(sceneId) => {
-                  setView("script");
-                  setJumpTo((j) => ({ sceneId, count: (j?.count ?? 0) + 1 }));
-                }}
+                onGoToScene={goToScene}
                 onOpenGlossary={showTerm}
                 hasTerm={(term) => (glossary.glossary ? findTerm(glossary.glossary.terms, term) !== null : false)}
+              />
+            ) : null}
+            {view === "lab" ? (
+              <LabOverview
+                cards={outline?.cards ?? null}
+                rows={labRows}
+                onOpenScene={(sceneId) => {
+                  openLab();
+                  goToScene(sceneId);
+                }}
               />
             ) : null}
             {view === "characters" ? (

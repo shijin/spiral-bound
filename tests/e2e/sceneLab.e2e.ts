@@ -144,3 +144,45 @@ test("a line can be flagged, and the flag shows beside it without changing the s
   await page.reload();
   await expect(page.locator(".sp-dialogue", { hasText: "The last ferry leaves" })).toHaveAttribute("data-flags", "Subtext");
 });
+
+test("the Scene Lab overview shows every scene's notes and opens a scene", async ({ page }) => {
+  await page.goto("/");
+  const cards = page.locator("[data-testid=scene-card] > button:first-of-type");
+  await expect(cards).toHaveCount(2);
+
+  // A flag in the first scene, and answers in the second.
+  await page.locator(".sp-dialogue", { hasText: "The last ferry leaves" }).click();
+  await page.getByRole("button", { name: "Scene Lab", exact: true }).click();
+  const lab = page.getByRole("complementary", { name: "Scene Lab" });
+  await lab.getByRole("group", { name: "Flags for this line" }).getByRole("button", { name: "Builds subtext" }).click();
+  await cards.nth(1).click();
+  await expect(lab.getByRole("heading", { name: "INT. FERRY - CONTINUOUS" })).toBeVisible();
+  await lab.getByLabel("Action", { exact: true }).fill("Keep the bag away from Arjun");
+  await lab.getByRole("button", { name: /^Scene value/ }).click();
+  await lab.getByRole("textbox", { name: "Opens on" }).fill("Trust");
+  await lab.getByRole("button", { name: "Positive: Opens on" }).click();
+  await lab.getByRole("button", { name: "Negative: Closes on" }).click();
+
+  await page.getByRole("button", { name: "Scene Lab overview" }).click();
+  await expect(lab).toBeHidden();
+  await expect(page.getByTestId("lab-scenes-started")).toHaveText("1 of 2 scenes started.");
+  const rows = page.getByTestId("lab-row");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0).getByTestId("lab-flags")).toHaveText("1");
+  await expect(rows.nth(0).getByTestId("lab-cell-acr")).toHaveAttribute("data-started", "false");
+  await expect(rows.nth(1).getByTestId("lab-cell-acr")).toHaveAttribute("data-started", "true");
+  await expect(rows.nth(1).getByTestId("lab-value")).toContainText("Trust");
+  await expect(page.getByRole("button", { name: "Scene 2: opens positive, closes negative" })).toBeVisible();
+
+  // The filter shows only scenes with notes, or only those without.
+  await page.getByRole("button", { name: "Not started" }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("EXT. FORT KOCHI JETTY - NIGHT");
+  await page.getByRole("button", { name: "Started", exact: true }).click();
+  await expect(rows).toHaveCount(1);
+
+  // A scene opens in the script, with the Scene Lab beside it.
+  await rows.first().getByRole("button", { name: "INT. FERRY - CONTINUOUS" }).click();
+  await expect(lab.getByRole("heading", { name: "INT. FERRY - CONTINUOUS" })).toBeVisible();
+  await expect(lab.getByLabel("Action", { exact: true })).toHaveValue("Keep the bag away from Arjun");
+});
