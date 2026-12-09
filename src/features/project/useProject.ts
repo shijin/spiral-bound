@@ -358,6 +358,11 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setFile((f) => (f.changed ? f : { ...f, changed: true }));
   }, []);
 
+  /** Saves anything waiting right away, for example before the app reloads to update. */
+  const saveNow = useCallback(async () => {
+    await saver.current?.flush();
+  }, []);
+
   /** Give to ScriptEditor's onDocChange. */
   const onDocChange = useCallback(
     (read: () => ScreenplayElement[]) => {
@@ -928,6 +933,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
     renameStory,
     duplicateStory,
     removeStory,
+    saveNow,
     /** The project as it is right now, including unsaved typing. */
     snapshot: current,
   };

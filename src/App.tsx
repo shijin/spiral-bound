@@ -31,6 +31,7 @@ import { DraftsPanel } from "./features/drafts/DraftsPanel";
 import { ReviewPanel } from "./features/review/ReviewPanel";
 import { CommentsPanel } from "./features/review/CommentsPanel";
 import { useCommentCheck } from "./features/review/useCommentCheck";
+import { UpdateReady } from "./platform/pwa/UpdateReady";
 import { noteFromComment, setResolved } from "./features/review/inbox";
 import { ExportPdfButton } from "./features/export/ExportPdfButton";
 import { usePdfExport } from "./features/export/usePdfExport";
@@ -216,6 +217,7 @@ export default function App() {
   return (
     <div className="flex h-screen bg-bg text-text-primary">
       <h1 className="sr-only">{PRODUCT_NAME}</h1>
+      <UpdateReady saveNow={project.saveNow} />
       <SideRail
         view={view}
         onChange={setView}
