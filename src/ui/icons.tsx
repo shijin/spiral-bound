@@ -170,3 +170,10 @@ export const StoryIcon = () => (
     <path d="m15.5 8.5-2 5-5 2 2-5z" />
   </Icon>
 );
+/** Two speech bubbles: comments from reviewers. */
+export const ReviewIcon = () => (
+  <Icon>
+    <path d="M4 5h11v8H9l-4 3v-3H4z" />
+    <path d="M18 9h2v8h-1v3l-4-3h-4v-2" />
+  </Icon>
+);

@@ -31,6 +31,8 @@ import { duplicateProject, makeImportedProject, makeNewProject, retitleProject, 
 import { lockProject } from "../../platform/locks/projectLock";
 import { readCharacters, writeCharacters, type Character } from "../characters/characters";
 import { readRelationships, writeRelationships, type Relationship } from "../characters/relationships";
+import { readShares, writeShares, type ShareRecord } from "../review/shares";
+import { readReviewComments, writeReviewComments, type StoredComment } from "../review/inbox";
 import { changeTheme as nextTheme, readTheme, writeTheme, type Theme, type ThemeChange } from "../story/theme";
 import { changeEscalation, readClock, readDeadlines, writeClock, writeDeadlines, type Clock, type Deadline } from "../story/clock";
 import { changeSceneMeta, readSceneMeta, writeSceneMeta, type CardColor, type SceneMeta } from "../../editor/scenes/sceneMeta";
@@ -153,6 +155,8 @@ export function useProject({ makeNew, reopenLast }: Options) {
   const [revisions, setRevisions] = useState<Revision[]>([]);
   const [characters, setCharactersState] = useState<Character[]>([]);
   const [relationships, setRelationshipsState] = useState<Relationship[]>([]);
+  const [shares, setSharesState] = useState<ShareRecord[]>([]);
+  const [reviewComments, setReviewCommentsState] = useState<StoredComment[]>([]);
   const [theme, setThemeState] = useState<Theme | null>(null);
   const [deadlines, setDeadlinesState] = useState<Deadline[]>([]);
   const [clock, setClockState] = useState<Clock | null>(null);
@@ -250,6 +254,8 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setRevisions(listRevisions(contents));
     setCharactersState(readCharacters(contents.otherEntries).characters);
     setRelationshipsState(readRelationships(contents.otherEntries));
+    setSharesState(readShares(contents.otherEntries));
+    setReviewCommentsState(readReviewComments(contents.otherEntries));
     setThemeState(readTheme(contents.otherEntries));
     setDeadlinesState(readDeadlines(contents.otherEntries));
     setClockState(readClock(contents.otherEntries));
@@ -490,6 +496,36 @@ export function useProject({ makeNew, reopenLast }: Options) {
       if (readOnlyRef.current || !start) return;
       base.current = { ...start, otherEntries: writeRelationships(start.otherEntries, next) };
       setRelationshipsState(next);
+      markChanged();
+    },
+    [markChanged],
+  );
+
+  /**
+   * Keeps the writer's record of what they shared for review. Takes a change
+   * rather than a list, because a share finishes uploading some time after
+   * it starts and the list may have changed meanwhile.
+   */
+  const updateShares = useCallback(
+    (change: (current: ShareRecord[]) => ShareRecord[]) => {
+      const start = base.current;
+      if (readOnlyRef.current || !start) return;
+      const next = change(readShares(start.otherEntries));
+      base.current = { ...start, otherEntries: writeShares(start.otherEntries, next) };
+      setSharesState(next);
+      markChanged();
+    },
+    [markChanged],
+  );
+
+  /** Keeps review comments pulled back from shares. Takes a change, like updateShares. */
+  const updateReviewComments = useCallback(
+    (change: (current: StoredComment[]) => StoredComment[]) => {
+      const start = base.current;
+      if (readOnlyRef.current || !start) return;
+      const next = change(readReviewComments(start.otherEntries));
+      base.current = { ...start, otherEntries: writeReviewComments(start.otherEntries, next) };
+      setReviewCommentsState(next);
       markChanged();
     },
     [markChanged],
@@ -848,6 +884,10 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setCharacters,
     relationships,
     setRelationships,
+    shares,
+    updateShares,
+    reviewComments,
+    updateReviewComments,
     theme,
     changeTheme,
     deadlines,

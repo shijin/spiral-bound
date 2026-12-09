@@ -1,9 +1,9 @@
 import type { ComponentType } from "react";
 import { PRODUCT_NAME } from "../config/product";
 import { toggleTheme } from "./theme";
-import { CharactersIcon, DraftsIcon, GlossaryIcon, LabIcon, NotesIcon, ScriptIcon, StoriesIcon, StoryIcon, StructureIcon, ThemeIcon, TitleIcon } from "./icons";
+import { CharactersIcon, DraftsIcon, GlossaryIcon, LabIcon, NotesIcon, ReviewIcon, ScriptIcon, StoriesIcon, StoryIcon, StructureIcon, ThemeIcon, TitleIcon } from "./icons";
 
-export type View = "stories" | "script" | "structure" | "story" | "lab" | "characters" | "notes" | "title" | "drafts";
+export type View = "stories" | "script" | "structure" | "story" | "lab" | "characters" | "notes" | "title" | "drafts" | "review";
 
 const ITEMS: { view: View; label: string; name: string; Icon: ComponentType }[] = [
   { view: "stories", label: "Stories", name: "My Stories", Icon: StoriesIcon },
@@ -15,6 +15,7 @@ const ITEMS: { view: View; label: string; name: string; Icon: ComponentType }[] 
   { view: "notes", label: "Notes", name: "Notebook", Icon: NotesIcon },
   { view: "title", label: "Title", name: "Title page", Icon: TitleIcon },
   { view: "drafts", label: "Drafts", name: "Drafts", Icon: DraftsIcon },
+  { view: "review", label: "Review", name: "Review", Icon: ReviewIcon },
 ];
 
 const initials = PRODUCT_NAME.split(/\s+/)

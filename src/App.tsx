@@ -8,7 +8,7 @@ import { castOfScene, sceneProgress } from "./features/sceneLab/sceneLab";
 import { LabOverview } from "./features/sceneLab/LabOverview";
 import { flaggedLinesByScene, overviewRows } from "./features/sceneLab/overview";
 import { nameKey } from "./features/characters/characters";
-import { LabIcon } from "./ui/icons";
+import { LabIcon, ReviewIcon } from "./ui/icons";
 import { Tip } from "./ui/Tip";
 import { ACT_NAMES, actAt, actBands, percentAt, pinnedPercents, timelinePositions } from "./features/structure/tentPegs";
 import { activeTemplate, templatesOnOffer } from "./features/structure/templates";
@@ -28,6 +28,10 @@ import { NotebookPanel } from "./features/notebook/NotebookPanel";
 import { elementText } from "./core/model/screenplay";
 import { listScenes } from "./editor/scenes/sceneList";
 import { DraftsPanel } from "./features/drafts/DraftsPanel";
+import { ReviewPanel } from "./features/review/ReviewPanel";
+import { CommentsPanel } from "./features/review/CommentsPanel";
+import { useCommentCheck } from "./features/review/useCommentCheck";
+import { noteFromComment, setResolved } from "./features/review/inbox";
 import { ExportPdfButton } from "./features/export/ExportPdfButton";
 import { usePdfExport } from "./features/export/usePdfExport";
 import { useScriptExport } from "./features/export/useScriptExport";
@@ -46,6 +50,7 @@ import { usePresence } from "./ui/usePresence";
 // script with the speed readout. The real app screens replace this later.
 const isSpeedTest = new URLSearchParams(window.location.search).has("long");
 const LAB_OPEN_KEY = "spiral-bound:scene-lab-open";
+const COMMENTS_OPEN_KEY = "spiral-bound:comments-open";
 
 export default function App() {
   const project = useProject({
@@ -72,16 +77,36 @@ export default function App() {
   const glossaryPanel = usePresence(glossaryOpen);
   // The Scene Lab beside the page. Remembered, as writers tend to keep it open or closed.
   const [labOpen, setLabOpen] = useState(() => localStorage.getItem(LAB_OPEN_KEY) === "1");
-  const toggleLab = () =>
-    setLabOpen((was) => {
-      localStorage.setItem(LAB_OPEN_KEY, was ? "0" : "1");
-      return !was;
-    });
-  const openLab = () => {
-    localStorage.setItem(LAB_OPEN_KEY, "1");
-    setLabOpen(true);
+  // Review comments beside the page. Only one side panel at a time, so the page keeps its room.
+  const [commentsOpen, setCommentsOpen] = useState(
+    () => localStorage.getItem(COMMENTS_OPEN_KEY) === "1" && localStorage.getItem(LAB_OPEN_KEY) !== "1",
+  );
+  const showLab = (open: boolean) => {
+    localStorage.setItem(LAB_OPEN_KEY, open ? "1" : "0");
+    setLabOpen(open);
+    if (open) {
+      localStorage.setItem(COMMENTS_OPEN_KEY, "0");
+      setCommentsOpen(false);
+    }
   };
+  const showComments = (open: boolean) => {
+    localStorage.setItem(COMMENTS_OPEN_KEY, open ? "1" : "0");
+    setCommentsOpen(open);
+    if (open) {
+      localStorage.setItem(LAB_OPEN_KEY, "0");
+      setLabOpen(false);
+    }
+  };
+  const toggleLab = () => showLab(!labOpen);
+  const openLab = () => showLab(true);
   const labPanel = usePresence(labOpen && view === "script");
+  const commentsPanel = usePresence(commentsOpen && view === "script");
+  const commentCheck = useCommentCheck({
+    shares: project.shares,
+    comments: project.reviewComments,
+    updateShares: project.updateShares,
+    updateComments: project.updateReviewComments,
+  });
   // The scenes and pages as the editor last laid them out, for the Structure view.
   const [outline, setOutline] = useState<ScriptOutline | null>(null);
   const [jumpTo, setJumpTo] = useState<{ sceneId: string; count: number } | null>(null);
@@ -173,6 +198,11 @@ export default function App() {
           flaggedLinesByScene(project.snapshot()?.screenplay.elements ?? [], project.lineFlags),
         )
       : [];
+  const openComments = project.reviewComments.filter((c) => !c.resolvedAt).length;
+  // Line texts as they are now, worked out only while the comments panel is showing.
+  const lineTexts = commentsPanel.mounted
+    ? new Map((project.snapshot()?.screenplay.elements ?? []).map((e) => [e.id, elementText(e)] as const))
+    : new Map<string, string>();
   const goToScene = (sceneId: string) => {
     setView("script");
     setJumpTo((j) => ({ sceneId, count: (j?.count ?? 0) + 1 }));
@@ -227,6 +257,28 @@ export default function App() {
                 <LabIcon />
                 <span className="hidden xl:inline">Scene Lab</span>
                 <Tip label="Think about this scene" align="end" />
+              </button>
+            ) : null}
+            {view === "script" && (project.shares.length > 0 || project.reviewComments.length > 0) ? (
+              <button
+                type="button"
+                aria-label="Review comments"
+                aria-pressed={commentsOpen}
+                onClick={() => showComments(!commentsOpen)}
+                className={
+                  "group/tip relative mr-1 flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-label font-semibold transition-colors " +
+                  (commentsOpen
+                    ? "border-accent bg-accent-subtle text-accent"
+                    : "border-border-subtle text-text-secondary hover:border-border-strong hover:text-text-primary")
+                }
+              >
+                <ReviewIcon />
+                {openComments > 0 ? (
+                  <span data-testid="open-comments" className="rounded-full bg-accent px-1.5 text-micro font-bold text-white">
+                    {openComments}
+                  </span>
+                ) : null}
+                <Tip label="Comments from your reviewers" align="end" />
               </button>
             ) : null}
             <FileMenu file={project.file} onCommand={onFileCommand} />
@@ -396,6 +448,19 @@ export default function App() {
                 screenplayOf={project.draftScreenplay}
               />
             ) : null}
+            {view === "review" ? (
+              <ReviewPanel
+                shares={project.shares}
+                onSharesChange={project.updateShares}
+                screenplayNow={() => project.snapshot()?.screenplay ?? null}
+                cards={outline?.cards ?? null}
+                currentSceneId={outline?.currentSceneId ?? null}
+                fallbackTitle={title}
+                readOnly={project.readOnly}
+                comments={project.reviewComments}
+                check={commentCheck}
+              />
+            ) : null}
             </div>
             {isSpeedTest ? <KeystrokeMeter elementCount={contents.screenplay.elements.length} /> : null}
           </main>
@@ -423,6 +488,23 @@ export default function App() {
               onFlag={project.flagLine}
             />
           ) : null}
+          {commentsPanel.mounted ? (
+            <CommentsPanel
+              leaving={commentsPanel.leaving}
+              scene={labScene}
+              cards={outline?.cards ?? []}
+              comments={project.reviewComments}
+              textOf={(id) => lineTexts.get(id)}
+              check={commentCheck}
+              readOnly={project.readOnly}
+              onResolve={(c, resolved) =>
+                project.updateReviewComments((current) => setResolved(current, c.id, c.shareId, resolved, new Date().toISOString()))
+              }
+              onSaveToNotebook={(c) => project.setNotes([...project.notes, noteFromComment(c, new Date().toISOString())])}
+              onGoToScene={goToScene}
+              onClose={() => showComments(false)}
+            />
+          ) : null}
           {glossaryPanel.mounted ? (
             <GlossaryPanel
               leaving={glossaryPanel.leaving}
@@ -444,6 +526,11 @@ export default function App() {
           {labScene && view === "script" ? (
             <span>
               Scene Lab: {labProgressHere.count} of {labProgressHere.total}
+            </span>
+          ) : null}
+          {openComments > 0 && view === "script" ? (
+            <span>
+              {openComments} open review {openComments === 1 ? "comment" : "comments"}
             </span>
           ) : null}
           <FileStatus file={project.file} />
