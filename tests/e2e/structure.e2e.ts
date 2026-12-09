@@ -165,6 +165,8 @@ test("a story can switch templates and make its own beats", async ({ page }) => 
   await page.getByRole("button", { name: "What is Door Shuts?" }).click();
   await expect(page.getByRole("complementary", { name: "About Door Shuts" }).getByText("No way back.")).toBeVisible();
   await page.getByRole("button", { name: "Close", exact: true }).click();
+  // Wait for it to finish closing, so nothing moves under the next clicks.
+  await expect(page.getByRole("complementary", { name: "About Door Shuts" })).toHaveCount(0);
 
   // Add a beat, move it up, remove another.
   await beats.getByRole("button", { name: "+ Add a beat" }).click();

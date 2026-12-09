@@ -32,6 +32,7 @@ import { lockProject } from "../../platform/locks/projectLock";
 import { readCharacters, writeCharacters, type Character } from "../characters/characters";
 import { readRelationships, writeRelationships, type Relationship } from "../characters/relationships";
 import { changeTheme as nextTheme, readTheme, writeTheme, type Theme, type ThemeChange } from "../story/theme";
+import { changeEscalation, readClock, readDeadlines, writeClock, writeDeadlines, type Clock, type Deadline } from "../story/clock";
 import { changeSceneMeta, readSceneMeta, writeSceneMeta, type CardColor, type SceneMeta } from "../../editor/scenes/sceneMeta";
 import type { SceneNumberMode } from "../../core/model/project";
 import { readSequences, writeSequences, type Sequence } from "../../editor/scenes/sequences";
@@ -153,6 +154,8 @@ export function useProject({ makeNew, reopenLast }: Options) {
   const [characters, setCharactersState] = useState<Character[]>([]);
   const [relationships, setRelationshipsState] = useState<Relationship[]>([]);
   const [theme, setThemeState] = useState<Theme | null>(null);
+  const [deadlines, setDeadlinesState] = useState<Deadline[]>([]);
+  const [clock, setClockState] = useState<Clock | null>(null);
   const [sequences, setSequencesState] = useState<Sequence[]>([]);
   const [pegNotes, setPegNotesState] = useState<PegNote[]>([]);
   const [structureChoice, setStructureChoiceState] = useState<StructureChoice | null>(null);
@@ -248,6 +251,8 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setCharactersState(readCharacters(contents.otherEntries).characters);
     setRelationshipsState(readRelationships(contents.otherEntries));
     setThemeState(readTheme(contents.otherEntries));
+    setDeadlinesState(readDeadlines(contents.otherEntries));
+    setClockState(readClock(contents.otherEntries));
     setSceneMetaState(readSceneMeta(contents.otherEntries));
     setSequencesState(readSequences(contents.otherEntries));
     setPegNotesState(readPegNotes(contents.otherEntries));
@@ -498,6 +503,31 @@ export function useProject({ makeNew, reopenLast }: Options) {
       const next = nextTheme(readTheme(start.otherEntries), change, new Date().toISOString());
       base.current = { ...start, otherEntries: writeTheme(start.otherEntries, next) };
       setThemeState(next);
+      markChanged();
+    },
+    [markChanged],
+  );
+
+  /** The story's and characters' deadlines. */
+  const setDeadlines = useCallback(
+    (next: Deadline[]) => {
+      const start = base.current;
+      if (readOnlyRef.current || !start) return;
+      base.current = { ...start, otherEntries: writeDeadlines(start.otherEntries, next) };
+      setDeadlinesState(next);
+      markChanged();
+    },
+    [markChanged],
+  );
+
+  /** How the pressure of the clock builds, in the writer's words. */
+  const setEscalation = useCallback(
+    (text: string) => {
+      const start = base.current;
+      if (readOnlyRef.current || !start) return;
+      const next = changeEscalation(readClock(start.otherEntries), text, new Date().toISOString());
+      base.current = { ...start, otherEntries: writeClock(start.otherEntries, next) };
+      setClockState(next);
       markChanged();
     },
     [markChanged],
@@ -820,6 +850,10 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setRelationships,
     theme,
     changeTheme,
+    deadlines,
+    setDeadlines,
+    clock,
+    setEscalation,
     sceneMeta,
     setSceneMeta,
     setSceneNumbers,

@@ -18,6 +18,7 @@ import { CharactersPanel } from "./features/characters/CharactersPanel";
 import { RelationshipsPanel } from "./features/characters/RelationshipsPanel";
 import { peopleOf } from "./features/characters/relationships";
 import { StoryPanel } from "./features/story/StoryPanel";
+import { daysLeft, mainDeadline } from "./features/story/clock";
 import { dayLabel, dayOf, FLASHBACK_KEY, previousDay, TIME_KEY, timeLabel } from "./features/story/timeline";
 import { castFromScript } from "./features/characters/characters";
 import { GlossaryPanel, type TermRequest } from "./features/glossary/GlossaryPanel";
@@ -134,6 +135,16 @@ export default function App() {
   const labProgressHere = sceneProgress(labEntry);
   const answersOf = (id: string) => project.sceneLab.get(id)?.answers;
   // The story day of the scene the cursor is in, as the writer set it.
+  // Where the scene stands against each deadline, as plain facts. Not for a flashback.
+  const flashbackHere = labEntry?.answers?.[FLASHBACK_KEY] === "yes";
+  const clockFacts = flashbackHere
+    ? []
+    : project.deadlines.flatMap((d) => {
+        const fact = daysLeft(dayOf(labEntry?.answers), d);
+        return fact ? [{ id: d.id, what: d.what.trim() || "A deadline", fact }] : [];
+      });
+  const main = mainDeadline(project.deadlines);
+  const mainLeft = main && !flashbackHere ? daysLeft(dayOf(labEntry?.answers), main) : null;
   const dayHere = labScene ? dayLabel({ day: dayOf(labEntry?.answers), time: timeLabel(labEntry?.answers?.[TIME_KEY]), flashback: labEntry?.answers?.[FLASHBACK_KEY] === "yes" }) : null;
   // Worked out only while the Scene Lab is showing.
   const labElements = labPanel.mounted ? (project.snapshot()?.screenplay.elements ?? []) : [];
@@ -295,6 +306,10 @@ export default function App() {
                 }}
                 onOpenGlossary={showTerm}
                 hasTerm={hasTerm}
+                deadlines={project.deadlines}
+                clock={project.clock}
+                onDeadlinesChange={project.setDeadlines}
+                onEscalationChange={project.setEscalation}
               />
             ) : null}
             {view === "lab" ? (
@@ -390,6 +405,7 @@ export default function App() {
               scene={labScene}
               entry={labEntry}
               previousDay={labScene && outline ? previousDay(outline.cards, labScene.id, answersOf) : null}
+              clockFacts={clockFacts}
               readOnly={project.readOnly}
               onChange={project.changeLabAnswer}
               momentum={{
@@ -422,7 +438,9 @@ export default function App() {
         <footer className="flex h-8 shrink-0 items-center gap-5 border-t border-border-subtle bg-bg px-4 text-caption text-text-secondary">
           <div ref={setStatusSlot} className="flex items-center gap-5" />
           {actLabel && view === "script" ? <span data-testid="act-status">{actLabel}</span> : null}
-          {dayHere && view === "script" ? <span data-testid="day-status">{dayHere}</span> : null}
+          {dayHere && view === "script" ? (
+            <span data-testid="day-status">{[dayHere, mainLeft].filter(Boolean).join(" · ")}</span>
+          ) : null}
           {labScene && view === "script" ? (
             <span>
               Scene Lab: {labProgressHere.count} of {labProgressHere.total}

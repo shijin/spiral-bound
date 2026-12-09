@@ -31,6 +31,8 @@ type Props = {
   leaving?: boolean;
   /** The story day of the nearest earlier scene that has one. */
   previousDay?: number | null;
+  /** How this scene's day stands against each deadline, as plain facts. */
+  clockFacts?: readonly { id: string; what: string; fact: string }[];
 };
 
 
@@ -50,6 +52,7 @@ export function SceneLabPanel({
   onFlag,
   leaving = false,
   previousDay = null,
+  clockFacts = [],
 }: Props) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set([LAB_SECTIONS[0]!.id]));
   const toggle = (id: string) =>
@@ -119,6 +122,7 @@ export function SceneLabPanel({
             answers={entry?.answers ?? {}}
             readOnly={readOnly}
             previousDay={previousDay}
+            clockFacts={clockFacts}
             onChange={(key, value) => onChange(scene.id, key, value)}
           />
           {LAB_SECTIONS.map((section, index) => (
@@ -319,6 +323,7 @@ function StoryStrip(props: {
   answers: Readonly<Record<string, string>>;
   readOnly: boolean;
   previousDay: number | null;
+  clockFacts: readonly { id: string; what: string; fact: string }[];
   onChange: (key: string, value: string) => void;
 }) {
   const { answers, readOnly, previousDay, onChange } = props;
@@ -383,6 +388,16 @@ function StoryStrip(props: {
               Next day (Day {previousDay + 1})
             </button>
           </div>
+        ) : null}
+        {props.clockFacts.length > 0 ? (
+          <ul aria-label="Ticking clock" className="flex flex-col gap-0.5">
+            {props.clockFacts.map((f) => (
+              <li key={f.id} className="flex justify-between gap-2 text-caption">
+                <span className="truncate text-text-secondary">{f.what}</span>
+                <b className="shrink-0 text-accent">{f.fact}</b>
+              </li>
+            ))}
+          </ul>
         ) : null}
       </div>
       <Field

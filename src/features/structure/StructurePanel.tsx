@@ -194,10 +194,6 @@ export function StructurePanel(props: Props) {
         </div>
       </div>
 
-      {own && (choice?.own.length ?? 0) > 0 ? (
-        <OwnBeatsEditor beats={choice?.own ?? []} disabled={props.readOnly} onChange={changeBeats} />
-      ) : null}
-
       {drawer.mounted && explained ? (
         <aside
           // Said outright: inside the page area, some browsers would not treat an aside as a side panel.
@@ -247,6 +243,11 @@ export function StructurePanel(props: Props) {
             </div>
           ) : null}
         </aside>
+      ) : null}
+
+      {/* Last, so it stays put at the right edge while the explanation opens and closes beside it. */}
+      {own && (choice?.own.length ?? 0) > 0 ? (
+        <OwnBeatsEditor beats={choice?.own ?? []} disabled={props.readOnly} onChange={changeBeats} />
       ) : null}
     </div>
   );

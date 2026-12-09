@@ -65,3 +65,36 @@ test("each scene gets a story day in the Scene Lab, shown on the Story timeline"
   await timeline.getByRole("radio", { name: "Story order" }).click();
   await expect(timeline.getByTestId("timeline-scene").nth(1)).toContainText("Day 2");
 });
+
+test("a story deadline shows how many days are left at each scene", async ({ page }) => {
+  await page.goto("/");
+  const cards = page.locator("[data-testid=scene-card] > button:first-of-type");
+  await expect(cards).toHaveCount(2);
+
+  // A deadline on Day 3, with what is at stake.
+  await page.getByRole("button", { name: "Story", exact: true }).click();
+  const clock = page.getByRole("region", { name: "Ticking clock" });
+  await clock.getByRole("button", { name: "+ Add a deadline" }).click();
+  await clock.getByLabel("What the deadline is").fill("The last ferry");
+  await clock.getByLabel("Day of The last ferry").fill("3");
+  await clock.getByLabel("If The last ferry is missed, outside").fill("The child stays in Vypin.");
+  await clock.getByLabel("Escalation").fill("Strike rumours, then police at the jetty.");
+
+  // The first scene happens on Day 1.
+  await page.getByRole("button", { name: "Script", exact: true }).click();
+  await cards.nth(0).click();
+  await page.getByRole("button", { name: "Scene Lab", exact: true }).click();
+  const strip = page.getByRole("complementary", { name: "Scene Lab" }).getByRole("region", { name: "This scene in the story" });
+  await strip.getByLabel("Day number").fill("1");
+  await expect(strip.getByRole("list", { name: "Ticking clock" })).toContainText("The last ferry2 days left");
+  await expect(page.getByTestId("day-status")).toHaveText("Day 1 · 2 days left");
+
+  // The timeline says the same, and the clock is kept.
+  await page.getByRole("button", { name: "Story", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Timeline" }).getByTestId("days-left").first()).toHaveText("2 days left");
+  await expect(page.getByText(/Saved on this computer/)).toBeVisible({ timeout: 10_000 });
+  await page.reload();
+  await page.getByRole("button", { name: "Story", exact: true }).click();
+  await expect(clock.getByLabel("Day of The last ferry")).toHaveValue("3");
+  await expect(clock.getByLabel("Escalation")).toHaveValue("Strike rumours, then police at the jetty.");
+});

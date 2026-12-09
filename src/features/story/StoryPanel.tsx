@@ -1,8 +1,19 @@
 import { useState } from "react";
 import type { SceneCard } from "../../editor/scenes/sceneList";
 import type { Person } from "../characters/relationships";
+import { CloseIcon } from "../../ui/icons";
 import { scenesByMark, type Theme, type ThemeChange } from "./theme";
-import { dayLabel, storyOrder, timelineRows, type TimelineRow } from "./timeline";
+import { dayLabel, storyOrder, timelineRows, TIMES, type TimelineRow } from "./timeline";
+import {
+  addDeadline,
+  changeDeadline,
+  daysLeft,
+  mainDeadline,
+  removeDeadline,
+  type Clock,
+  type Deadline,
+  type DeadlineChange,
+} from "./clock";
 
 type Props = {
   theme: Theme | null;
@@ -18,6 +29,10 @@ type Props = {
   onOpenScene: (sceneId: string) => void;
   onOpenGlossary: (term: string) => void;
   hasTerm: (term: string) => boolean;
+  deadlines: readonly Deadline[];
+  clock: Clock | null;
+  onDeadlinesChange: (next: Deadline[]) => void;
+  onEscalationChange: (text: string) => void;
 };
 
 const fieldClass =
@@ -26,8 +41,8 @@ const fieldClass =
 /** How many characters' views show before "Show everyone". */
 const FIRST_VIEWS = 6;
 
-// The story as a whole, in the writer's words: its theme for now, and later
-// its timeline, and later its ticking clock.
+// The story as a whole, in the writer's words: its theme, its ticking clock,
+// and the timeline of its scenes.
 export function StoryPanel(props: Props) {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-5 px-7 py-6">
@@ -37,8 +52,16 @@ export function StoryPanel(props: Props) {
           Your own answers about the whole story. They are kept beside the script and shown scene by scene.
         </p>
       </div>
-      <ThemeCard {...props} />
-      <TimelineCard cards={props.cards ?? []} answersOf={props.answersOf} onOpenScene={props.onOpenScene} />
+      <div className="grid items-start gap-5 xl:grid-cols-2">
+        <ThemeCard {...props} />
+        <ClockCard {...props} />
+      </div>
+      <TimelineCard
+        cards={props.cards ?? []}
+        answersOf={props.answersOf}
+        onOpenScene={props.onOpenScene}
+        deadline={mainDeadline(props.deadlines)}
+      />
     </div>
   );
 }
@@ -77,7 +100,7 @@ function ThemeCard(props: Props) {
         ) : null}
       </div>
 
-      <div className="mt-3 grid gap-4 lg:grid-cols-2">
+      <div className="mt-3 grid gap-3">
         <label className="flex flex-col gap-1 text-caption text-text-secondary">
           Central theme
           <textarea
@@ -106,9 +129,9 @@ function ThemeCard(props: Props) {
       {people.length === 0 ? (
         <p className="text-meta text-text-tertiary">Characters appear here as you write cues or add them in Cast.</p>
       ) : (
-        <div className="grid gap-2 lg:grid-cols-2">
+        <div className="grid gap-2">
           {shown.map((p) => (
-            <label key={p.key} className="grid grid-cols-[8rem_1fr] items-start gap-2">
+            <label key={p.key} className="grid grid-cols-[7rem_1fr] items-start gap-2">
               <span className="truncate pt-2 text-label text-text-primary" title={p.name}>
                 {p.name}
               </span>
@@ -180,6 +203,8 @@ function TimelineCard(props: {
   cards: readonly SceneCard[];
   answersOf: Props["answersOf"];
   onOpenScene: (sceneId: string) => void;
+  /** The story deadline the scenes are measured against, if any. */
+  deadline: Deadline | null;
 }) {
   const [order, setOrder] = useState<"page" | "story">("page");
   const rows = timelineRows(props.cards, props.answersOf);
@@ -223,7 +248,11 @@ function TimelineCard(props: {
         <ol aria-label="Scenes on the timeline" className="mt-3 flex gap-2 overflow-x-auto pb-2">
           {shown.map((row) => (
             <li key={row.card.id} className="shrink-0">
-              <TimelineTile row={row} onOpen={() => props.onOpenScene(row.card.id)} />
+              <TimelineTile
+                row={row}
+                left={props.deadline && !row.flashback ? daysLeft(row.day, props.deadline) : null}
+                onOpen={() => props.onOpenScene(row.card.id)}
+              />
             </li>
           ))}
         </ol>
@@ -232,7 +261,7 @@ function TimelineCard(props: {
   );
 }
 
-function TimelineTile({ row, onOpen }: { row: TimelineRow; onOpen: () => void }) {
+function TimelineTile({ row, left, onOpen }: { row: TimelineRow; left: string | null; onOpen: () => void }) {
   const label = dayLabel(row);
   return (
     <button
@@ -258,7 +287,193 @@ function TimelineTile({ row, onOpen }: { row: TimelineRow; onOpen: () => void })
       <span className="text-micro text-text-tertiary">
         {[row.flashback ? "Flashback" : null, row.time].filter(Boolean).join(" · ") || (label ? "" : "No story day yet")}
       </span>
+      {left ? (
+        <span data-testid="days-left" className="text-micro font-semibold text-accent">
+          {left}
+        </span>
+      ) : null}
       {row.note ? <span className="text-micro text-warning">{row.note}</span> : null}
     </button>
+  );
+}
+
+/** Deadlines for the story and its characters, what is at stake, and how the pressure builds. */
+function ClockCard(props: Props) {
+  const { deadlines, readOnly, people } = props;
+  const now = () => new Date().toISOString();
+  const change = (id: string, c: DeadlineChange) => props.onDeadlinesChange(changeDeadline(deadlines, id, c, now()));
+  const term = ["Ticking Clock", "Ticking Bomb", "Stakes"].find(props.hasTerm) ?? null;
+  return (
+    <section
+      aria-label="Ticking clock"
+      className="rounded-2xl border border-border-subtle bg-bg-elevated p-5 shadow-lg shadow-black/10"
+    >
+      <div className="flex items-center gap-2">
+        <h3 className="text-micro font-bold tracking-widest text-accent uppercase">Ticking clock</h3>
+        {term ? (
+          <button
+            type="button"
+            aria-label="What is a ticking clock?"
+            className="grid size-5 place-items-center rounded-full border border-border-strong text-micro text-text-secondary transition-colors hover:border-accent hover:text-accent"
+            onClick={() => props.onOpenGlossary(term)}
+          >
+            ?
+          </button>
+        ) : null}
+      </div>
+      {deadlines.length === 0 ? (
+        <p className="mt-2 text-meta text-text-tertiary">
+          No deadlines yet. Add the story's deadline, or a character's, and each scene shows how many days are left.
+        </p>
+      ) : (
+        <ol aria-label="Deadlines" className="mt-3 flex flex-col gap-2.5">
+          {deadlines.map((d) => (
+            <DeadlineRow
+              key={d.id}
+              deadline={d}
+              people={people}
+              readOnly={readOnly}
+              onChange={(c) => change(d.id, c)}
+              onRemove={() => props.onDeadlinesChange(removeDeadline(deadlines, d.id))}
+            />
+          ))}
+        </ol>
+      )}
+      <button
+        type="button"
+        disabled={readOnly}
+        className="mt-3 rounded-lg border border-border-strong px-3 py-1.5 text-label transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
+        onClick={() => props.onDeadlinesChange(addDeadline(deadlines, now()))}
+      >
+        + Add a deadline
+      </button>
+      <label className="mt-4 flex flex-col gap-1 text-caption text-text-secondary">
+        Escalation
+        <textarea
+          rows={2}
+          disabled={readOnly}
+          placeholder="How does the pressure build, day by day?"
+          className={fieldClass}
+          value={props.clock?.escalation ?? ""}
+          onChange={(e) => props.onEscalationChange(e.target.value)}
+        />
+      </label>
+    </section>
+  );
+}
+
+function DeadlineRow(props: {
+  deadline: Deadline;
+  people: readonly Person[];
+  readOnly: boolean;
+  onChange: (change: DeadlineChange) => void;
+  onRemove: () => void;
+}) {
+  const { deadline: d, readOnly, onChange } = props;
+  const [asking, setAsking] = useState(false);
+  const name = d.what.trim() || "this deadline";
+  const small =
+    "rounded-lg border border-border-subtle bg-bg-sunken px-2 py-1 text-caption text-text-primary focus:border-accent focus:outline-none disabled:opacity-60";
+  return (
+    <li data-testid="deadline" className="rounded-xl border border-border-subtle bg-bg-sunken/60 p-3">
+      <div className="flex items-start gap-3">
+        <div className="flex shrink-0 flex-col items-center gap-1">
+          <label className="flex items-baseline gap-1 text-caption text-text-secondary">
+            Day
+            <input
+              aria-label={`Day of ${name}`}
+              inputMode="numeric"
+              placeholder="?"
+              disabled={readOnly}
+              className="w-12 rounded-lg border border-border-subtle bg-bg-sunken px-1 py-1 text-center text-h4 font-bold text-accent placeholder:text-text-tertiary focus:border-accent focus:outline-none"
+              value={d.day ?? ""}
+              onChange={(e) => {
+                const raw = e.target.value.replace(/[^\d-]/g, "").replace(/(?!^)-/g, "");
+                const day = /^-?\d+$/.test(raw) ? Number.parseInt(raw, 10) : null;
+                onChange({ day });
+              }}
+            />
+          </label>
+          <select
+            aria-label={`Time of ${name}`}
+            disabled={readOnly}
+            className={small}
+            value={d.time}
+            onChange={(e) => onChange({ time: e.target.value })}
+          >
+            <option value="">Any time</option>
+            {TIMES.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className="flex items-center gap-1.5">
+            <input
+              aria-label="What the deadline is"
+              placeholder="What has to happen, or what happens, by then?"
+              disabled={readOnly}
+              className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-label font-semibold text-text-primary placeholder:font-normal placeholder:text-text-tertiary hover:border-border-subtle focus:border-accent focus:outline-none"
+              value={d.what}
+              onChange={(e) => onChange({ what: e.target.value })}
+            />
+            <select
+              aria-label={`Whose deadline is ${name}`}
+              disabled={readOnly}
+              className={small}
+              value={d.who ?? ""}
+              onChange={(e) => onChange({ who: e.target.value || null })}
+            >
+              <option value="">The story</option>
+              {props.people.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            {asking ? (
+              <span role="alert" className="flex items-center gap-1 text-caption">
+                <button type="button" className="rounded-md border border-error px-2 py-1 text-error" onClick={props.onRemove}>
+                  Remove
+                </button>
+                <button type="button" className="rounded-md border border-border-strong px-2 py-1" onClick={() => setAsking(false)}>
+                  Keep
+                </button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                aria-label={`Remove ${name}`}
+                disabled={readOnly}
+                className="rounded-md p-1 text-text-tertiary transition-colors hover:text-text-primary disabled:opacity-40"
+                onClick={() => setAsking(true)}
+              >
+                <CloseIcon />
+              </button>
+            )}
+          </div>
+          <textarea
+            aria-label={`If ${name} is missed, outside`}
+            rows={1}
+            disabled={readOnly}
+            placeholder="If missed: what is lost in their world?"
+            className={fieldClass}
+            value={d.external}
+            onChange={(e) => onChange({ external: e.target.value })}
+          />
+          <textarea
+            aria-label={`If ${name} is missed, inside`}
+            rows={1}
+            disabled={readOnly}
+            placeholder="And what does it cost them inside?"
+            className={fieldClass}
+            value={d.personal}
+            onChange={(e) => onChange({ personal: e.target.value })}
+          />
+        </div>
+      </div>
+    </li>
   );
 }
