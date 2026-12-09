@@ -32,7 +32,12 @@ export function UpdateReady({ saveNow }: { saveNow: () => Promise<void> }) {
   const update = async () => {
     setBusy(true);
     await saveNow();
-    await updateServiceWorker(true);
+    void updateServiceWorker(true);
+    // The update reloads the page itself only when this page was already run
+    // by the previous version. A window opened before the app was ever
+    // installed for offline use is not, and would wait forever, so reload
+    // anyway after a moment. The new version has taken over by then.
+    window.setTimeout(() => window.location.reload(), 2500);
   };
 
   return (
