@@ -46,12 +46,32 @@ export type StoredGlossary = {
   templates?: { name: string; pegs: StoredPeg[] }[];
 };
 
+/** One story's copy in the backup folder. */
+export type FolderCopy = { fileName: string; updatedAt: string };
+
+/** Backup settings and history for this browser. There is only ever one, with id "main". */
+export type BackupState = {
+  id: "main";
+  /** The folder the writer chose for automatic copies (Chrome and Edge only). */
+  folder: FileSystemDirectoryHandle | null;
+  folderName: string | null;
+  /** What each story's copy in the folder is called, and which change it holds. */
+  copies: Record<string, FolderCopy>;
+  /** The last time every story was backed up, by download or to the folder. */
+  lastBackupAt: string | null;
+  /** When this browser first kept backup state, so the reminder has a starting point. */
+  firstSeenAt: string;
+  /** "Remind me later" puts the reminder off until this time. */
+  snoozedUntil: string | null;
+};
+
 export type SpiralDatabase = Dexie & {
   workingCopies: EntityTable<WorkingCopy, "projectId">;
   journal: EntityTable<JournalEntry, "seq">;
   recentProjects: EntityTable<RecentProject, "projectId">;
   fileHandles: EntityTable<StoredFileHandle, "projectId">;
   glossary: EntityTable<StoredGlossary, "id">;
+  backup: EntityTable<BackupState, "id">;
 };
 
 // A fixed name, not the product name: renaming the product must never orphan
@@ -73,6 +93,9 @@ export function openDatabase(name: string = DATABASE_NAME): SpiralDatabase {
   });
   db.version(3).stores({
     glossary: "id",
+  });
+  db.version(4).stores({
+    backup: "id",
   });
   return db;
 }

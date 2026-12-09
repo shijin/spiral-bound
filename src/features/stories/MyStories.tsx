@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PAGE_LAYOUTS } from "../../core/layout/pageSpec";
 import { PAGE_SPECS, type PageSpecId } from "../../core/model/project";
 import type { StoryListItem } from "../project/useProject";
@@ -14,6 +14,8 @@ type Props = {
   onOpenRecent: (projectId: string) => void;
   onOpenFile: () => void;
   onImport: (file: File) => void;
+  /** The Backups part, shown below the list. */
+  backups: ReactNode;
 };
 
 const buttonClass =
@@ -38,6 +40,7 @@ export function MyStories({
   onRename,
   onDuplicate,
   onRemove,
+  backups,
 }: Props) {
   const [recent, setRecent] = useState<StoryListItem[] | null>(null);
   // Goes up after a rename, copy or removal, so the list is read again.
@@ -152,6 +155,8 @@ export function MyStories({
             </ul>
           )}
         </section>
+
+        {backups}
       </div>
     </div>
   );

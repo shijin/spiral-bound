@@ -42,6 +42,8 @@ import { LockedBanner, NewerWorkPrompt } from "./features/project/SafetyBanners"
 import { RestoredBanner, SaveStatus } from "./features/project/SaveStatus";
 import { useProject } from "./features/project/useProject";
 import { MyStories } from "./features/stories/MyStories";
+import { BackupReminder, BackupSection } from "./features/backup/BackupSection";
+import { useBackup } from "./features/backup/useBackup";
 import { TitlePageEditor } from "./features/titlePage/TitlePageEditor";
 import { SideRail, type View } from "./ui/SideRail";
 import { useCentreOver } from "./ui/useCentreOver";
@@ -63,6 +65,10 @@ export default function App() {
   const glossary = useGlossary();
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [termRequest, setTermRequest] = useState<TermRequest>(null);
+  const backup = useBackup({
+    saveNow: project.saveNow,
+    openProjectId: project.state.status === "ready" ? project.state.contents.project.id : null,
+  });
   const pdf = usePdfExport(project.snapshot);
   const scriptExport = useScriptExport(project.snapshot);
   // Places in the top bar and status bar that the script editor fills.
@@ -297,6 +303,8 @@ export default function App() {
         {pdf.error ? <FileNotice message={pdf.error} onDismiss={pdf.dismissError} /> : null}
         {scriptExport.error ? <FileNotice message={scriptExport.error} onDismiss={scriptExport.dismissError} /> : null}
         {project.notice ? <FileNotice message={project.notice} onDismiss={project.dismissNotice} /> : null}
+        {backup.message ? <FileNotice message={backup.message} onDismiss={backup.dismissMessage} /> : null}
+        <BackupReminder backup={backup} onOpenBackups={() => setView("stories")} />
         {restoredFrom ? <RestoredBanner from={restoredFrom} onDismiss={project.dismissRestored} /> : null}
 
         <div className="flex min-h-0 flex-1">
@@ -424,6 +432,8 @@ export default function App() {
             {view === "title" ? <TitlePageEditor value={project.titlePage} onChange={project.setTitlePage} /> : null}
             {view === "stories" ? (
               <MyStories
+                // A new key after a restore, so the list is read again.
+                key={backup.restoreCount}
                 currentProjectId={contents.project.id}
                 busy={project.file.busy}
                 loadRecent={project.recentProjects}
@@ -436,6 +446,7 @@ export default function App() {
                 onRename={project.renameStory}
                 onDuplicate={project.duplicateStory}
                 onRemove={project.removeStory}
+                backups={<BackupSection backup={backup} />}
               />
             ) : null}
             {view === "drafts" ? (
