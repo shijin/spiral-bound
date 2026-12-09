@@ -32,6 +32,8 @@ import { ReviewPanel } from "./features/review/ReviewPanel";
 import { CommentsPanel } from "./features/review/CommentsPanel";
 import { useCommentCheck } from "./features/review/useCommentCheck";
 import { UpdateReady } from "./platform/pwa/UpdateReady";
+import { InstallSection, OtherCopyBanner } from "./platform/pwa/InstallHelp";
+import { useInstall } from "./platform/pwa/useInstall";
 import { noteFromComment, setResolved } from "./features/review/inbox";
 import { ExportPdfButton } from "./features/export/ExportPdfButton";
 import { usePdfExport } from "./features/export/usePdfExport";
@@ -69,6 +71,7 @@ export default function App() {
     saveNow: project.saveNow,
     openProjectId: project.state.status === "ready" ? project.state.contents.project.id : null,
   });
+  const install = useInstall();
   const pdf = usePdfExport(project.snapshot);
   const scriptExport = useScriptExport(project.snapshot);
   // Places in the top bar and status bar that the script editor fills.
@@ -238,6 +241,7 @@ export default function App() {
         onChange={setView}
         glossaryOpen={glossaryOpen}
         onToggleGlossary={() => setGlossaryOpen((o) => !o)}
+        onInstall={install.install}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -313,6 +317,7 @@ export default function App() {
         {scriptExport.error ? <FileNotice message={scriptExport.error} onDismiss={scriptExport.dismissError} /> : null}
         {project.notice ? <FileNotice message={project.notice} onDismiss={project.dismissNotice} /> : null}
         {backup.message ? <FileNotice message={backup.message} onDismiss={backup.dismissMessage} /> : null}
+        <OtherCopyBanner install={install} onBackUp={() => void backup.downloadAll()} />
         <BackupReminder backup={backup} onOpenBackups={() => setView("stories")} />
         {restoredFrom ? <RestoredBanner from={restoredFrom} onDismiss={project.dismissRestored} /> : null}
 
@@ -461,6 +466,7 @@ export default function App() {
                 onDuplicate={project.duplicateStory}
                 onRemove={project.removeStory}
                 backups={<BackupSection backup={backup} />}
+                install={<InstallSection install={install} />}
               />
             ) : null}
             {view === "drafts" ? (

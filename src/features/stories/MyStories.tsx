@@ -16,6 +16,8 @@ type Props = {
   onImport: (file: File) => void;
   /** The Backups part, shown below the list. */
   backups: ReactNode;
+  /** The Install the app part, shown last. */
+  install: ReactNode;
 };
 
 const buttonClass =
@@ -41,6 +43,7 @@ export function MyStories({
   onDuplicate,
   onRemove,
   backups,
+  install,
 }: Props) {
   const [recent, setRecent] = useState<StoryListItem[] | null>(null);
   // Goes up after a rename, copy or removal, so the list is read again.
@@ -157,6 +160,7 @@ export function MyStories({
         </section>
 
         {backups}
+        {install}
       </div>
     </div>
   );

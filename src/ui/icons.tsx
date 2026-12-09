@@ -177,3 +177,9 @@ export const ReviewIcon = () => (
     <path d="M18 9h2v8h-1v3l-4-3h-4v-2" />
   </Icon>
 );
+export const InstallIcon = () => (
+  <Icon>
+    <path d="M12 4v10M8 10l4 4 4-4" />
+    <path d="M5 17v2h14v-2" />
+  </Icon>
+);

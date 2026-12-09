@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import { PRODUCT_NAME } from "../config/product";
 import { toggleTheme } from "./theme";
-import { CharactersIcon, DraftsIcon, GlossaryIcon, LabIcon, NotesIcon, ReviewIcon, ScriptIcon, StoriesIcon, StoryIcon, StructureIcon, ThemeIcon, TitleIcon } from "./icons";
+import { CharactersIcon, DraftsIcon, GlossaryIcon, InstallIcon, LabIcon, NotesIcon, ReviewIcon, ScriptIcon, StoriesIcon, StoryIcon, StructureIcon, ThemeIcon, TitleIcon } from "./icons";
 
 export type View = "stories" | "script" | "structure" | "story" | "lab" | "characters" | "notes" | "title" | "drafts" | "review";
 
@@ -39,6 +39,8 @@ export function SideRail(props: {
   onChange: (view: View) => void;
   glossaryOpen: boolean;
   onToggleGlossary: () => void;
+  /** Set when the browser lets the app install itself from its own button. */
+  onInstall?: (() => void) | null;
 }) {
   const { view, onChange } = props;
   return (
@@ -74,6 +76,12 @@ export function SideRail(props: {
         Glossary
       </button>
       <div className="flex-1" />
+      {props.onInstall ? (
+        <button type="button" aria-label="Install the app" className={itemClass(false)} onClick={props.onInstall}>
+          <InstallIcon />
+          Install
+        </button>
+      ) : null}
       <button type="button" aria-label="Toggle light and dark" className={itemClass(false)} onClick={toggleTheme}>
         <ThemeIcon />
         Theme
