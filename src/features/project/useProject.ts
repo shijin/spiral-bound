@@ -33,7 +33,8 @@ import { readCharacters, writeCharacters, type Character } from "../characters/c
 import { changeSceneMeta, readSceneMeta, writeSceneMeta, type CardColor, type SceneMeta } from "../../editor/scenes/sceneMeta";
 import type { SceneNumberMode } from "../../core/model/project";
 import { readSequences, writeSequences, type Sequence } from "../../editor/scenes/sequences";
-import { changePegNote, readPegNotes, writePegNotes, type PegNote } from "../structure/tentPegs";
+import { changePegNote, readPegNotes, renamePegNote, writePegNotes, type PegNote } from "../structure/tentPegs";
+import { readStructureChoice, writeStructureChoice, type StructureChoice } from "../structure/templates";
 import {
   changeAnswer,
   changeExtraCast,
@@ -150,6 +151,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
   const [characters, setCharactersState] = useState<Character[]>([]);
   const [sequences, setSequencesState] = useState<Sequence[]>([]);
   const [pegNotes, setPegNotesState] = useState<PegNote[]>([]);
+  const [structureChoice, setStructureChoiceState] = useState<StructureChoice | null>(null);
   const [lineFlags, setLineFlagsState] = useState<ReadonlyMap<string, readonly string[]>>(new Map());
   const [sceneLab, setSceneLabState] = useState<ReadonlyMap<string, SceneLabEntry>>(new Map());
   const [notes, setNotesState] = useState<Note[]>([]);
@@ -243,6 +245,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setSceneMetaState(readSceneMeta(contents.otherEntries));
     setSequencesState(readSequences(contents.otherEntries));
     setPegNotesState(readPegNotes(contents.otherEntries));
+    setStructureChoiceState(readStructureChoice(contents.otherEntries));
     setSceneLabState(readSceneLab(contents.otherEntries));
     setLineFlagsState(readLineFlags(contents.otherEntries));
     setNotesState(readNotes(contents.otherEntries));
@@ -443,6 +446,27 @@ export function useProject({ makeNew, reopenLast }: Options) {
       const next = changePegNote(readPegNotes(start.otherEntries), peg, change, new Date().toISOString());
       base.current = { ...start, otherEntries: writePegNotes(start.otherEntries, next) };
       setPegNotesState(next);
+      markChanged();
+    },
+    [markChanged],
+  );
+
+  /**
+   * The story's structure template and the writer's own beats. A renamed
+   * beat takes its outline and scene with it.
+   */
+  const setStructureChoice = useCallback(
+    (next: StructureChoice, renamed?: { from: string; to: string } | null) => {
+      const start = base.current;
+      if (readOnlyRef.current || !start) return;
+      let entries = writeStructureChoice(start.otherEntries, next);
+      if (renamed) {
+        const moved = renamePegNote(readPegNotes(entries), renamed.from, renamed.to, next.updatedAt);
+        entries = writePegNotes(entries, moved);
+        setPegNotesState(moved);
+      }
+      base.current = { ...start, otherEntries: entries };
+      setStructureChoiceState(next);
       markChanged();
     },
     [markChanged],
@@ -768,6 +792,8 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setSequences,
     pegNotes,
     changePeg,
+    structureChoice,
+    setStructureChoice,
     sceneLab,
     changeLabAnswer,
     changeMomentumAnswer,

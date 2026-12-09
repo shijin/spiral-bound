@@ -73,8 +73,12 @@ describe("reading the Tent Pegs sheet from the same file", () => {
     book["xl/worksheets/sheet2.xml"] = strToU8(pegSheet);
     const read = readGlossaryFile("glossary.xlsx", zipSync(book), NOW);
     expect(read.ok && read.value.terms.map((t) => t.term)).toEqual(["42", "Lantern"]);
-    expect(read.ok && read.value.pegs).toEqual([
-      { name: "First Lantern", act: "1", position: 0, meaning: "Where the light first shows.", terms: [] },
+    expect(read.ok && read.value.templates).toEqual([
+      {
+        name: "Tent Pegs",
+        source: "mentor",
+        pegs: [{ name: "First Lantern", act: "1", position: 0, meaning: "Where the light first shows.", terms: [] }],
+      },
     ]);
   });
 });

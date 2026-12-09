@@ -4,6 +4,19 @@ import type { ScriptOutline } from "../../editor/ScriptEditor";
 import { CloseIcon } from "../../ui/icons";
 import { usePresence } from "../../ui/usePresence";
 import {
+  activeTemplate,
+  changeOwnBeats,
+  chooseTemplate,
+  explanationFor,
+  MY_OWN,
+  startOwn,
+  type BeatChange,
+  type OwnBeat,
+  type StructureChoice,
+  type StructureTemplate,
+} from "./templates";
+import {
+  ACTS,
   ACT_NAMES,
   actAt,
   actBands,
@@ -17,8 +30,12 @@ import {
 } from "./tentPegs";
 
 type Props = {
-  /** The mentor's pegs, or null when no file with a Tent Pegs sheet is loaded. */
-  pegs: readonly TentPeg[] | null;
+  /** The templates on offer: the mentor's (from the glossary file) and three act. */
+  templates: readonly StructureTemplate[];
+  /** True when the glossary file loaded here has peg sheets. */
+  hasMentorTemplates: boolean;
+  choice: StructureChoice | null;
+  onChoiceChange: (next: StructureChoice, renamed?: { from: string; to: string } | null) => void;
   notes: readonly PegNote[];
   outline: ScriptOutline | null;
   readOnly: boolean;
@@ -53,33 +70,25 @@ function placedAt(note: PegNote | null, outline: ScriptOutline | null): Placed |
 // The tent peg structure for this script: a timeline of where the pegs fall,
 // and a card for each where the writer outlines it and pins it to a scene.
 export function StructurePanel(props: Props) {
-  const { pegs, notes, outline } = props;
+  const { notes, outline, choice } = props;
+  const { template, missing } = activeTemplate(props.templates, choice);
+  const pegs = template.pegs;
+  const own = template.source === "own";
   const [shown, setShown] = useState<string | null>(null);
-  const shownPeg = pegs?.find((p) => p.name === shown) ?? null;
+  const shownPeg = pegs.find((p) => p.name === shown) ?? null;
   const drawer = usePresence(shownPeg !== null);
   // Keep the last peg on screen while the drawer closes.
   const [lastShown, setLastShown] = useState<TentPeg | null>(null);
-  if (shownPeg && shownPeg !== lastShown) setLastShown(shownPeg);
+  // Compared by name: the writer's own beats are rebuilt as new objects at every render.
+  if (shownPeg && shownPeg.name !== lastShown?.name) setLastShown(shownPeg);
   const explained = shownPeg ?? lastShown;
-
-  if (!pegs) {
-    return (
-      <div className="mx-auto flex max-w-xl flex-col items-start gap-3 p-10 text-body text-text-secondary">
-        <h2 className="text-h2 text-text-primary">Structure</h2>
-        <p>
-          The tent peg structure comes from your mentor's glossary file. Load the file that has a "Tent Pegs" sheet in
-          the Glossary, and the pegs appear here.
-        </p>
-        <button
-          type="button"
-          className="rounded-lg bg-primary px-3 py-2 text-label font-semibold text-on-primary transition-colors hover:bg-primary-hover"
-          onClick={() => props.onOpenGlossary()}
-        >
-          Open the Glossary
-        </button>
-      </div>
-    );
-  }
+  const explainedIndex = explained ? pegs.findIndex((p) => p.name === explained.name) : -1;
+  const explanation = explained ? explanationFor(explained, props.templates) : null;
+  const now = () => new Date().toISOString();
+  const changeBeats = (change: BeatChange) => {
+    const result = changeOwnBeats(choice ?? startOwn(null, null, now()), change, now());
+    props.onChoiceChange(result.choice, result.renamed);
+  };
 
   const placed = new Map(pegs.map((p) => [p.name, placedAt(pegNoteFor(notes, p.name), outline)]));
   const placedCount = [...placed.values()].filter(Boolean).length;
@@ -98,27 +107,58 @@ export function StructurePanel(props: Props) {
           <div>
             <h2 className="text-h1">Structure</h2>
             <p className="mt-1 text-meta text-text-secondary">
-              Outline each tent peg and pin it to a scene, before, during or after writing.{" "}
+              A guide to the order of the big turns. Outline each one and pin it to a scene, wherever your story needs it.{" "}
               <span data-testid="pegs-placed">
                 {placedCount} of {pegs.length} placed.
               </span>
             </p>
+            {herePercent !== null && pegs.length > 0 ? (
+              <span className="mt-2 inline-block rounded-full border border-border-subtle bg-bg-elevated px-3 py-1 text-caption text-text-secondary">
+                You are in <b className="text-text-primary">{ACT_NAMES[actAt(herePercent, bands)]}</b>, {herePercent}% in
+              </span>
+            ) : null}
           </div>
-          {herePercent !== null ? (
-            <span className="rounded-full border border-border-subtle bg-bg-elevated px-3 py-1 text-caption text-text-secondary">
-              You are in <b className="text-text-primary">{ACT_NAMES[actAt(herePercent, bands)]}</b>, {herePercent}% in
-            </span>
-          ) : null}
+          <TemplatePicker
+            names={[...props.templates.map((t) => t.name), MY_OWN]}
+            current={template.name}
+            disabled={props.readOnly}
+            onPick={(name) => {
+              setShown(null);
+              props.onChoiceChange(chooseTemplate(choice, name, now()));
+            }}
+          />
         </div>
-
-        <Timeline
-          pegs={pegs}
-          placed={placed}
-          positions={positions}
-          bands={bands}
-          herePercent={herePercent}
-          onPick={setShown}
-        />
+        {missing ? (
+          <p role="status" className="mb-3 rounded-lg border border-border-subtle bg-bg-elevated px-3 py-2 text-caption text-text-secondary">
+            This story uses the "{missing}" template, which is not in the glossary file loaded here. Showing "{template.name}"
+            for now. Your notes are kept.
+          </p>
+        ) : null}
+        {!props.hasMentorTemplates ? (
+          <p className="mb-3 flex items-center gap-2 text-caption text-text-tertiary">
+            Load your mentor's glossary file to add the tent peg templates.
+            <button type="button" className="text-accent hover:underline" onClick={() => props.onOpenGlossary()}>
+              Open the Glossary
+            </button>
+          </p>
+        ) : null}
+        {own && pegs.length === 0 ? (
+          <StartOwn
+            templates={props.templates}
+            disabled={props.readOnly}
+            onStart={(from) => props.onChoiceChange(startOwn(choice, from, now()))}
+            onBlank={() => changeBeats({ type: "add", name: "Opening", act: "1" })}
+          />
+        ) : (
+          <Timeline
+            pegs={pegs}
+            placed={placed}
+            positions={positions}
+            bands={bands}
+            herePercent={herePercent}
+            onPick={setShown}
+          />
+        )}
 
         <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
           {COLUMNS.map((column) => {
@@ -154,6 +194,10 @@ export function StructurePanel(props: Props) {
         </div>
       </div>
 
+      {own && (choice?.own.length ?? 0) > 0 ? (
+        <OwnBeatsEditor beats={choice?.own ?? []} disabled={props.readOnly} onChange={changeBeats} />
+      ) : null}
+
       {drawer.mounted && explained ? (
         <aside
           // Said outright: inside the page area, some browsers would not treat an aside as a side panel.
@@ -167,11 +211,11 @@ export function StructurePanel(props: Props) {
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-micro font-bold tracking-widest text-accent uppercase">
-                Tent peg {pegs.indexOf(explained) + 1} · {ACT_NAMES[explained.act]}
+                {template.source === "mentor" ? "Tent peg" : "Beat"} {explainedIndex + 1} · {ACT_NAMES[explained.act]}
               </p>
               <h3 className="mt-1 text-h3">{explained.name}</h3>
               <p className="text-caption text-text-tertiary">
-                {pegs.indexOf(explained) > 0 ? `Comes after ${pegs[pegs.indexOf(explained) - 1]!.name}` : "Where the story opens"}
+                {explainedIndex > 0 ? `Comes after ${pegs[explainedIndex - 1]!.name}` : "Where the story opens"}
               </p>
             </div>
             <button
@@ -183,12 +227,12 @@ export function StructurePanel(props: Props) {
               <CloseIcon />
             </button>
           </div>
-          <p className="text-meta whitespace-pre-line text-text-secondary">{explained.meaning || "No explanation in the file yet."}</p>
-          {explained.terms.length > 0 ? (
+          <p className="text-meta whitespace-pre-line text-text-secondary">{explanation?.meaning || (own ? "Write your own note for this beat in the list of beats." : "No explanation in the file yet.")}</p>
+          {explanation && explanation.terms.length > 0 ? (
             <div className="border-t border-border-subtle pt-3">
               <p className="mb-2 text-caption text-text-tertiary">In the glossary</p>
               <div className="flex flex-wrap gap-1.5">
-                {explained.terms.map((term) => (
+                {explanation.terms.map((term) => (
                   <button
                     key={term}
                     type="button"
@@ -224,7 +268,7 @@ function Timeline(props: {
     .map((_, i) => i)
     .sort((a, b) => positions[a]! - positions[b]!)
     .forEach((i) => {
-      const near = [...tierOf].filter(([j]) => Math.abs(positions[j]! - positions[i]!) < 9).map(([, t]) => t);
+      const near = [...tierOf].filter(([j]) => Math.abs(positions[j]! - positions[i]!) < 12).map(([, t]) => t);
       tierOf.set(i, TIERS.findIndex((_, t) => !near.includes(t)) === -1 ? 0 : TIERS.findIndex((_, t) => !near.includes(t)));
     });
   return (
@@ -397,5 +441,201 @@ function PegCard(props: {
         onChange={(e) => props.onChange({ outline: e.target.value })}
       />
     </article>
+  );
+}
+
+/** Which template this story follows. One button per template, like a segmented control. */
+function TemplatePicker(props: {
+  names: readonly string[];
+  current: string;
+  disabled: boolean;
+  onPick: (name: string) => void;
+}) {
+  return (
+    <div className="shrink-0">
+      <p id="template-label" className="mb-1 text-caption text-text-tertiary">
+        Template for this story
+      </p>
+      <div
+        role="radiogroup"
+        aria-labelledby="template-label"
+        className="flex flex-wrap gap-0.5 rounded-xl border border-border-subtle bg-bg-sunken p-1"
+      >
+        {props.names.map((name) => {
+          const on = name === props.current;
+          return (
+            <button
+              key={name}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              disabled={props.disabled}
+              className={
+                "rounded-lg px-3 py-1.5 text-label transition-colors disabled:opacity-60 " +
+                (on ? "bg-bg-elevated font-semibold text-text-primary shadow-sm" : "text-text-secondary hover:text-text-primary")
+              }
+              onClick={() => props.onPick(name)}
+            >
+              {name}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Shown when "My own" has no beats yet: start from a copy of a template, or from one empty beat. */
+function StartOwn(props: {
+  templates: readonly StructureTemplate[];
+  disabled: boolean;
+  onStart: (from: StructureTemplate) => void;
+  onBlank: () => void;
+}) {
+  const button =
+    "rounded-lg border border-border-strong px-3 py-2 text-label transition-colors hover:border-accent hover:text-accent disabled:opacity-60";
+  return (
+    <section
+      aria-label="Start your own template"
+      className="rounded-2xl border border-border-subtle bg-bg-elevated p-5 shadow-lg shadow-black/10"
+    >
+      <h3 className="text-h3">Make your own template</h3>
+      <p className="mt-1 text-meta text-text-secondary">
+        Start from a copy, then rename, reorder, add or remove beats. It is saved with this story only.
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {props.templates.map((t) => (
+          <button key={t.name} type="button" disabled={props.disabled} className={button} onClick={() => props.onStart(t)}>
+            Copy {t.name}
+          </button>
+        ))}
+        <button type="button" disabled={props.disabled} className={button} onClick={props.onBlank}>
+          Start blank
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** The writer's own beats, in order: rename, move, change act, add a note, or remove. */
+function OwnBeatsEditor(props: { beats: readonly OwnBeat[]; disabled: boolean; onChange: (change: BeatChange) => void }) {
+  const { beats, disabled, onChange } = props;
+  const small =
+    "grid size-6 shrink-0 place-items-center rounded-md text-caption text-text-secondary transition-colors hover:bg-bg-sunken hover:text-text-primary disabled:opacity-30";
+  return (
+    <aside
+      role="complementary"
+      aria-label="My own beats"
+      className="sticky top-0 flex h-[calc(100vh-7.5rem)] w-80 shrink-0 flex-col gap-2 overflow-auto border-l border-border-subtle bg-bg p-5"
+    >
+      <p className="text-micro font-bold tracking-widest text-accent uppercase">My own template</p>
+      <p className="text-caption text-text-tertiary">Beats in order. Saved with this story.</p>
+      <ol className="mt-1 flex flex-col gap-2">
+        {beats.map((beat, i) => (
+          <li key={beat.id} data-testid="own-beat" className="rounded-xl border border-border-subtle bg-bg-elevated p-2">
+            <div className="flex items-center gap-1">
+              <BeatName
+                name={beat.name}
+                disabled={disabled}
+                onCommit={(name) => onChange({ type: "rename", id: beat.id, name })}
+              />
+              <select
+                aria-label={`Act for ${beat.name}`}
+                disabled={disabled}
+                className="rounded-md border border-border-subtle bg-bg-sunken px-1 py-1 text-caption text-text-secondary focus:border-accent focus:outline-none"
+                value={beat.act}
+                onChange={(e) => onChange({ type: "act", id: beat.id, act: e.target.value as Act })}
+              >
+                {ACTS.map((a) => (
+                  <option key={a} value={a}>
+                    {ACT_NAMES[a]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="mt-1 flex items-center gap-1">
+              <input
+                aria-label={`Note for ${beat.name}`}
+                placeholder="Your note (optional)"
+                disabled={disabled}
+                className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-caption text-text-secondary placeholder:text-text-tertiary hover:border-border-subtle focus:border-accent focus:outline-none"
+                value={beat.note}
+                onChange={(e) => onChange({ type: "note", id: beat.id, note: e.target.value })}
+              />
+              <button
+                type="button"
+                aria-label={`Move ${beat.name} up`}
+                disabled={disabled || i === 0}
+                className={small}
+                onClick={() => onChange({ type: "move", id: beat.id, by: -1 })}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                aria-label={`Move ${beat.name} down`}
+                disabled={disabled || i === beats.length - 1}
+                className={small}
+                onClick={() => onChange({ type: "move", id: beat.id, by: 1 })}
+              >
+                ↓
+              </button>
+              <button
+                type="button"
+                aria-label={`Remove ${beat.name}`}
+                disabled={disabled}
+                className={small}
+                onClick={() => onChange({ type: "remove", id: beat.id })}
+              >
+                <CloseIcon />
+              </button>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <button
+        type="button"
+        disabled={disabled}
+        className="mt-1 self-start rounded-lg border border-border-strong px-3 py-1.5 text-label transition-colors hover:border-accent hover:text-accent disabled:opacity-60"
+        onClick={() => onChange({ type: "add", name: `Beat ${beats.length + 1}`, act: beats[beats.length - 1]?.act ?? "1" })}
+      >
+        + Add a beat
+      </button>
+      <p className="mt-2 text-caption text-text-tertiary">
+        Removing a beat keeps its outline and scene. Give a beat back the same name and they return.
+      </p>
+    </aside>
+  );
+}
+
+/**
+ * A beat's name, saved when the writer leaves the box or presses Enter, so
+ * the outline and scene move to the new name once, not at every letter.
+ */
+function BeatName(props: { name: string; disabled: boolean; onCommit: (name: string) => void }) {
+  const [draft, setDraft] = useState(props.name);
+  const [was, setWas] = useState(props.name);
+  if (props.name !== was) {
+    setWas(props.name);
+    setDraft(props.name);
+  }
+  const commit = () => {
+    const name = draft.trim();
+    if (!name) return setDraft(props.name);
+    if (name !== props.name) props.onCommit(name);
+  };
+  return (
+    <input
+      aria-label={`Name of ${props.name}`}
+      disabled={props.disabled}
+      className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-label font-semibold text-text-primary hover:border-border-subtle focus:border-accent focus:outline-none"
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") setDraft(props.name);
+      }}
+    />
   );
 }

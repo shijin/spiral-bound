@@ -248,3 +248,12 @@ export function actBands(pegs: readonly TentPeg[], positions: readonly number[])
 export function actAt(percent: number, bands: readonly { act: Act; from: number; to: number }[]): Act {
   return (bands.find((b) => percent <= b.to) ?? bands[bands.length - 1])?.act ?? "1";
 }
+
+/**
+ * Carries a beat's outline and scene to its new name when the writer renames
+ * one of their own beats. Left as it is when the new name already has a note.
+ */
+export function renamePegNote(notes: readonly PegNote[], from: string, to: string, now: string): PegNote[] {
+  if (!to.trim() || same(from, to) || pegNoteFor(notes, to)) return [...notes];
+  return notes.map((n) => (same(n.peg, from) ? { ...n, peg: to.trim(), updatedAt: now } : n));
+}

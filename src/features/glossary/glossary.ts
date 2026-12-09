@@ -1,6 +1,7 @@
 import { strFromU8, unzipSync, type Unzipped } from "fflate";
 import { err, ok, type Result } from "../../core/result";
-import { isPegSheet, pegsFromRows, type TentPeg } from "../structure/tentPegs";
+import { isPegSheet, pegsFromRows } from "../structure/tentPegs";
+import type { StructureTemplate } from "../structure/templates";
 
 // The glossary is the mentor's own material, so it never ships inside the
 // app or its public code. A student loads the mentor's spreadsheet once; the
@@ -18,25 +19,32 @@ export type Glossary = {
   /** The file it came from, shown so the writer knows which version is loaded. */
   readonly fileName: string;
   readonly loadedAt: string;
-  /** The tent peg structure, from a "Tent Pegs" sheet in the same file, if it has one. */
-  readonly pegs?: readonly TentPeg[];
+  /**
+   * The mentor's structure templates: one for each peg sheet in the same
+   * file, named after its sheet, such as "12 Pegs" and "10 Pegs".
+   */
+  readonly templates?: readonly StructureTemplate[];
 };
 
 export type GlossaryError = { readonly message: string };
 
 /** Reads an Excel (.xlsx) or CSV file whose first two columns are term and meaning. */
 export function readGlossaryFile(fileName: string, bytes: Uint8Array, now: string): Result<Glossary, GlossaryError> {
-  const sheets = /\.csv$/i.test(fileName) ? ok([readCsv(new TextDecoder().decode(bytes))]) : readXlsx(bytes);
+  const sheets = /\.csv$/i.test(fileName)
+    ? ok([{ name: "Glossary", rows: readCsv(new TextDecoder().decode(bytes)) }])
+    : readXlsx(bytes);
   if (!sheets.ok) return sheets;
-  // The terms are on the first sheet that is not the tent peg sheet.
-  const pegRows = sheets.value.find(isPegSheet);
-  const termRows = sheets.value.find((rows) => rows !== pegRows) ?? [];
+  // The terms are on the first sheet that is not a tent peg sheet.
+  const pegSheets = sheets.value.filter((s) => isPegSheet(s.rows));
+  const termRows = sheets.value.find((s) => !pegSheets.includes(s))?.rows ?? [];
   const terms = termsFromRows(termRows);
   if (terms.length === 0) {
     return err({ message: "No terms were found. The first column should hold the term and the second its meaning." });
   }
-  const pegs = pegRows ? pegsFromRows(pegRows) : [];
-  return ok(pegs.length > 0 ? { terms, fileName, loadedAt: now, pegs } : { terms, fileName, loadedAt: now });
+  const templates: StructureTemplate[] = pegSheets
+    .map((s) => ({ name: s.name.trim() || "Tent Pegs", source: "mentor" as const, pegs: pegsFromRows(s.rows) }))
+    .filter((t) => t.pegs.length > 0);
+  return ok(templates.length > 0 ? { terms, fileName, loadedAt: now, templates } : { terms, fileName, loadedAt: now });
 }
 
 type Cell = { text: string; link?: string };
@@ -143,7 +151,9 @@ function columnOf(ref: string): number {
 
 // Only what a glossary needs from the .xlsx format: each sheet's cell text,
 // in workbook order, and any web links on cells.
-function readXlsx(bytes: Uint8Array): Result<Row[][], GlossaryError> {
+type Sheet = { readonly name: string; readonly rows: Row[] };
+
+function readXlsx(bytes: Uint8Array): Result<Sheet[], GlossaryError> {
   let files: Unzipped;
   try {
     files = unzipSync(bytes);
@@ -165,10 +175,10 @@ function readXlsx(bytes: Uint8Array): Result<Row[][], GlossaryError> {
     }
   }
 
-  const sheets: Row[][] = [];
-  for (const sheetPath of sheetPaths(files)) {
-    const sheet = xml(files, sheetPath);
-    if (sheet) sheets.push(sheetRows(files, sheetPath, sheet, shared));
+  const sheets: Sheet[] = [];
+  for (const { name, path } of sheetPaths(files)) {
+    const sheet = xml(files, path);
+    if (sheet) sheets.push({ name, rows: sheetRows(files, path, sheet, shared) });
   }
   return sheets.length > 0 ? ok(sheets) : err(NOT_A_SPREADSHEET);
 }
@@ -205,11 +215,11 @@ function sheetRows(files: Unzipped, sheetPath: string, sheet: Document, shared: 
   return rows;
 }
 
-/** The workbook's sheets in the order the tabs show them. */
-function sheetPaths(files: Unzipped): string[] {
+/** The workbook's sheets, with their tab names, in the order the tabs show them. */
+function sheetPaths(files: Unzipped): { name: string; path: string }[] {
   const workbook = xml(files, "xl/workbook.xml");
   const targets = relationshipTargets(files, "xl/_rels/workbook.xml.rels");
-  const paths: string[] = [];
+  const paths: { name: string; path: string }[] = [];
   for (const sheet of workbook ? all(workbook, "sheet") : []) {
     const id =
       sheet.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") ??
@@ -217,9 +227,9 @@ function sheetPaths(files: Unzipped): string[] {
     const target = id ? targets.get(id) : undefined;
     if (!target) continue;
     const path = target.startsWith("/") ? target.slice(1) : `xl/${target}`;
-    if (files[path]) paths.push(path);
+    if (files[path]) paths.push({ name: sheet.getAttribute("name") ?? "", path });
   }
-  if (paths.length === 0 && files["xl/worksheets/sheet1.xml"]) paths.push("xl/worksheets/sheet1.xml");
+  if (paths.length === 0 && files["xl/worksheets/sheet1.xml"]) paths.push({ name: "", path: "xl/worksheets/sheet1.xml" });
   return paths;
 }
 

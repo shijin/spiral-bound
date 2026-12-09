@@ -43,10 +43,10 @@ function storedEntry(page: Page, path: string): Promise<string> {
 function glossaryWithPegs(): Buffer {
   const book = zipSync({
     "xl/workbook.xml": strToU8(
-      `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R}"><sheets><sheet name="Glossary" sheetId="1" r:id="rId1"/><sheet name="Tent Pegs" sheetId="2" r:id="rId2"/></sheets></workbook>`,
+      `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R}"><sheets><sheet name="Glossary" sheetId="1" r:id="rId1"/><sheet name="Tent Pegs" sheetId="2" r:id="rId2"/><sheet name="Short Pegs" sheetId="3" r:id="rId3"/></sheets></workbook>`,
     ),
     "xl/_rels/workbook.xml.rels": strToU8(
-      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="x" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="x" Target="worksheets/sheet2.xml"/></Relationships>`,
+      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="x" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="x" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="x" Target="worksheets/sheet3.xml"/></Relationships>`,
     ),
     "xl/worksheets/sheet1.xml": strToU8(
       sheet([
@@ -62,6 +62,13 @@ function glossaryWithPegs(): Buffer {
         ["Low Tide", "2B", "75", "Everything is lost."],
       ]),
     ),
+    "xl/worksheets/sheet3.xml": strToU8(
+      sheet([
+        ["Peg", "Act", "Meaning"],
+        ["First Lantern", "1", "Where the light first shows."],
+        ["Last Lantern", "3", "The light again."],
+      ]),
+    ),
   });
   return Buffer.from(book);
 }
@@ -70,8 +77,11 @@ test("tent pegs from the glossary file can be outlined and pinned to scenes", as
   await page.goto("/");
   await expect(page.locator(".sp-page > p").first()).toBeVisible();
 
-  // Before the file is loaded, the Structure tab points to the glossary.
+  // Before the file is loaded, the story uses the built-in three act outline,
+  // and the Structure tab points to the glossary for the mentor's templates.
   await page.getByRole("button", { name: "Structure", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Three act" })).toBeChecked();
+  await expect(page.getByTestId("peg-card")).toHaveCount(7);
   await page.getByRole("button", { name: "Open the Glossary" }).click();
   const glossary = page.getByRole("complementary", { name: "Glossary" });
   await glossary.getByLabel("Glossary file").setInputFiles({
@@ -82,6 +92,9 @@ test("tent pegs from the glossary file can be outlined and pinned to scenes", as
   await expect(glossary.getByPlaceholder("Search 1 terms")).toBeVisible();
   await page.getByRole("button", { name: "Close glossary" }).click();
 
+  // The mentor's first sheet becomes the story's template.
+  await expect(page.getByRole("radio", { name: "Tent Pegs" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Short Pegs" })).toBeVisible();
   await expect(page.getByTestId("peg-card")).toHaveCount(3);
   await expect(page.getByTestId("pegs-placed")).toHaveText("0 of 3 placed.");
 
@@ -113,4 +126,64 @@ test("tent pegs from the glossary file can be outlined and pinned to scenes", as
   await page.getByRole("button", { name: "Structure", exact: true }).click();
   await expect(page.getByLabel("What happens at Door Shuts")).toHaveValue("Meera boards the last ferry.");
   await expect(page.getByTestId("pegs-placed")).toHaveText("1 of 3 placed.");
+});
+
+test("a story can switch templates and make its own beats", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".sp-page > p").first()).toBeVisible();
+  await page.getByRole("button", { name: "Glossary", exact: true }).click();
+  const glossary = page.getByRole("complementary", { name: "Glossary" });
+  await glossary.getByLabel("Glossary file").setInputFiles({
+    name: "glossary.xlsx",
+    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: glossaryWithPegs(),
+  });
+  await expect(glossary.getByPlaceholder("Search 1 terms")).toBeVisible();
+  await page.getByRole("button", { name: "Close glossary" }).click();
+  await page.getByRole("button", { name: "Structure", exact: true }).click();
+
+  // Outline a peg, then switch: a peg with the same name keeps its outline.
+  await page.getByLabel("What happens at First Lantern").fill("The jetty at night.");
+  await page.getByRole("radio", { name: "Short Pegs" }).click();
+  await expect(page.getByTestId("peg-card")).toHaveCount(2);
+  await expect(page.getByLabel("What happens at First Lantern")).toHaveValue("The jetty at night.");
+
+  // My own starts from a copy of a template.
+  await page.getByRole("radio", { name: "My own" }).click();
+  await page.getByRole("button", { name: "Copy Tent Pegs" }).click();
+  const beats = page.getByRole("complementary", { name: "My own beats" });
+  await expect(beats.getByTestId("own-beat")).toHaveCount(3);
+  await expect(page.getByTestId("peg-card")).toHaveCount(3);
+
+  // Renaming a beat carries its outline with it.
+  const name = beats.getByLabel("Name of First Lantern");
+  await name.fill("The Jetty");
+  await name.press("Enter");
+  await expect(page.getByLabel("What happens at The Jetty")).toHaveValue("The jetty at night.");
+
+  // A copied beat keeps the template's explanation.
+  await page.getByRole("button", { name: "What is Door Shuts?" }).click();
+  await expect(page.getByRole("complementary", { name: "About Door Shuts" }).getByText("No way back.")).toBeVisible();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+
+  // Add a beat, move it up, remove another.
+  await beats.getByRole("button", { name: "+ Add a beat" }).click();
+  await expect(beats.getByTestId("own-beat")).toHaveCount(4);
+  await beats.getByRole("button", { name: "Remove Door Shuts" }).click();
+  await expect(page.getByTestId("peg-card")).toHaveCount(3);
+  await beats.getByRole("button", { name: "Move Beat 4 up" }).click();
+  await expect(beats.getByTestId("own-beat").nth(1).getByLabel(/^Name of/)).toHaveValue("Beat 4");
+
+  // The choice and the beats are kept with the script.
+  const ownNames = async () => {
+    const stored = JSON.parse(await storedEntry(page, "story/structure.json")) as {
+      items?: { kind: string; own?: { name: string }[] }[];
+    } | null;
+    return (stored?.items?.find((i) => i.kind === "structureChoice")?.own ?? []).map((b) => b.name).join(", ");
+  };
+  await expect.poll(ownNames, { timeout: 10_000 }).toBe("The Jetty, Beat 4, Low Tide");
+  await page.reload();
+  await page.getByRole("button", { name: "Structure", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "My own" })).toBeChecked();
+  await expect(page.getByTestId("peg-card")).toHaveCount(3);
 });

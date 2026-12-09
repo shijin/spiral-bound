@@ -11,6 +11,7 @@ import { nameKey } from "./features/characters/characters";
 import { LabIcon } from "./ui/icons";
 import { Tip } from "./ui/Tip";
 import { ACT_NAMES, actAt, actBands, percentAt, pinnedPercents, timelinePositions } from "./features/structure/tentPegs";
+import { activeTemplate, templatesOnOffer } from "./features/structure/templates";
 import { KeystrokeMeter } from "./features/dev/KeystrokeMeter";
 import { CharactersPanel } from "./features/characters/CharactersPanel";
 import { castFromScript } from "./features/characters/characters";
@@ -88,9 +89,15 @@ export default function App() {
     .filter(Boolean)
     .join(" · ");
 
-  const pegs = glossary.glossary?.pegs ?? null;
+  // The story's structure template: the mentor's from the glossary file, three act, or the writer's own.
+  const templates = templatesOnOffer(glossary.glossary?.templates ?? []);
+  const pegs = activeTemplate(templates, project.structureChoice).template.pegs;
+  // Only the pegs of the template in use get a badge on their scene.
+  const inTemplate = new Set(pegs.map((p) => p.name.trim().toLocaleLowerCase()));
   const pegBadges = new Map(
-    project.pegNotes.filter((n) => n.sceneId).map((n) => [n.sceneId!, n.peg] as const),
+    project.pegNotes
+      .filter((n) => n.sceneId && inTemplate.has(n.peg.trim().toLocaleLowerCase()))
+      .map((n) => [n.sceneId!, n.peg] as const),
   );
   const showTerm = (term?: string) => {
     if (term) {
@@ -100,7 +107,7 @@ export default function App() {
     setGlossaryOpen(true);
   };
   const actLabel =
-    pegs && outline && outline.totalPages > 0
+    pegs.length > 0 && outline && outline.totalPages > 0
       ? (() => {
           const at = percentAt(outline.currentPage, outline.totalPages);
           const pinned = pinnedPercents(
@@ -251,7 +258,10 @@ export default function App() {
             <div key={view} hidden={view === "script"} className="animate-view-in">
             {view === "structure" ? (
               <StructurePanel
-                pegs={pegs}
+                templates={templates}
+                hasMentorTemplates={(glossary.glossary?.templates?.length ?? 0) > 0}
+                choice={project.structureChoice}
+                onChoiceChange={project.setStructureChoice}
                 notes={project.pegNotes}
                 outline={outline}
                 readOnly={project.readOnly}

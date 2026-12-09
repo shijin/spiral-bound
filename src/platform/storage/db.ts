@@ -29,14 +29,21 @@ export type StoredFileHandle = {
   name: string;
 };
 
+export type StoredPeg = { name: string; act: "1" | "2A" | "2B" | "3"; position: number; meaning: string; terms: string[] };
+
 /** The glossary a student loaded. There is only ever one, with id "main". */
 export type StoredGlossary = {
   id: "main";
   fileName: string;
   loadedAt: string;
   terms: { term: string; meaning: string; link?: string }[];
-  /** The tent peg sheet, when the file had one. No index, so no new database version. */
-  pegs?: { name: string; act: "1" | "2A" | "2B" | "3"; position: number; meaning: string; terms: string[] }[];
+  /**
+   * The single tent peg sheet an older version kept. Read only, so a
+   * glossary loaded before structure templates still shows its pegs.
+   */
+  pegs?: StoredPeg[];
+  /** The mentor's structure templates, one per peg sheet. No index, so no new database version. */
+  templates?: { name: string; pegs: StoredPeg[] }[];
 };
 
 export type SpiralDatabase = Dexie & {
