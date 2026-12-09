@@ -10,7 +10,7 @@ export type ImportedLine = {
   content: TextRun[];
   /** A scene number the other app stored apart from the text. */
   number?: string;
-  /** The other app marked this type on purpose, so it is never guessed again. */
+  /** The type was set on purpose (forced in Fountain, or a file this app wrote), so it is never guessed again. */
   forced?: boolean;
 };
 
@@ -136,7 +136,7 @@ export function cleanUpImport(lines: readonly ImportedLine[], mode: NumberMode):
       type = "sceneHeading";
       report.headingsFromAction++;
     }
-    if (type === "character" && text.endsWith(":")) {
+    if (type === "character" && !line.forced && text.endsWith(":")) {
       content = trimEnd(dropLastChar(content));
       text = lineText(content);
       report.cuesFixed++;
@@ -154,7 +154,7 @@ export function cleanUpImport(lines: readonly ImportedLine[], mode: NumberMode):
     // A speech broken over two dialogue lines (a hard return mid-sentence) becomes one,
     // so the page wraps it properly.
     const previous = cleaned.at(-1);
-    if (type === "dialogue" && previous?.type === "dialogue") {
+    if (type === "dialogue" && !line.forced && previous?.type === "dialogue") {
       previous.content = tidyRuns([...previous.content, { text: " " }, ...content]);
       report.dialogueJoined++;
       continue;

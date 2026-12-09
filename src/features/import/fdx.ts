@@ -1,3 +1,4 @@
+import { FDX_MARK } from "../export/fdxWrite";
 import { newId } from "../../core/model/ids";
 import type { PageSpecId, SceneNumberMode } from "../../core/model/project";
 import type { ElementType, Mark, Screenplay, TextRun, TitlePage } from "../../core/model/screenplay";
@@ -66,6 +67,8 @@ export function readFdx(xml: string, mode: NumberMode = "lock"): Result<Imported
     return err({ kind: "not-a-script", message: "This is not a Final Draft (.fdx) script, or the file is damaged." });
   }
 
+  // Our own export: the writer chose every type, so none is guessed again.
+  const ours = [...doc.childNodes].some((n) => n.nodeType === n.COMMENT_NODE && n.textContent?.trim() === FDX_MARK);
   const unknown = new Set<string>();
   let dualDialogue = 0;
   const lines: ImportedLine[] = [];
@@ -81,7 +84,7 @@ export function readFdx(xml: string, mode: NumberMode = "lock"): Result<Imported
     const type = TYPES[typeName];
     if (!type) unknown.add(typeName);
     const number = typeName === "Scene Heading" ? p.getAttribute("Number") : null;
-    lines.push({ type: type ?? "action", content: runsOf(p), ...(number ? { number } : {}) });
+    lines.push({ type: type ?? "action", content: runsOf(p), ...(number ? { number } : {}), ...(ours ? { forced: true } : {}) });
   };
   children(child(root, "Content"), "Paragraph").forEach(readParagraph);
 

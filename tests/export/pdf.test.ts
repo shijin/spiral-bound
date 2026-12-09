@@ -130,4 +130,42 @@ describe("PDF export", () => {
     // The plain script above uses no bold at all.
     expect(new TextDecoder("latin1").decode(pdfBytes)).not.toMatch(/CourierPrime-Bold/);
   });
+
+  it("prints on A4 paper with every page and the Indian scripts in it", async () => {
+    const elements = makeLongScript(20);
+    const a4 = createLayoutEngine({
+      malayalam: shaping(fonts.malayalam),
+      tamil: shaping(fonts.tamil),
+      devanagari: shaping(fonts.devanagari),
+    })({ id: 3, elements, spec: "a4", showMoreContinued: true, sceneNumbers: true }).pages;
+    const bytes = await renderPdf(
+      {
+        pages: a4,
+        elements,
+        layout: PAGE_LAYOUTS.a4,
+        titlePage: { authors: [] },
+        sceneNumbers: "both",
+        title: "A4",
+        createdAt: "2026-12-07T09:00:00.000Z",
+      },
+      fonts,
+    );
+    const doc = await getDocument({ data: bytes.slice(), useSystemFonts: false, isEvalSupported: false }).promise;
+    // No title page here, so one PDF page per engine page.
+    expect(doc.numPages).toBe(a4.length);
+    const first = await doc.getPage(1);
+    const [, , width, height] = first.view;
+    expect(Math.round(width!)).toBe(595);
+    expect(Math.round(height!)).toBe(842);
+    const raw = new TextDecoder("latin1").decode(bytes);
+    for (const font of ["NotoSansMalayalam", "NotoSansTamil", "NotoSansDevanagari"]) expect(raw).toMatch(new RegExp(font));
+    // Every line sits inside the paper, left and right.
+    for (let n = 1; n <= doc.numPages; n++) {
+      const items = ((await (await doc.getPage(n)).getTextContent()).items as TextItem[]).filter((i) => i.str.trim());
+      for (const item of items) {
+        expect(item.transform[4]!).toBeGreaterThanOrEqual(0);
+        expect(item.transform[4]!).toBeLessThan(width!);
+      }
+    }
+  });
 });

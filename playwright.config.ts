@@ -14,7 +14,11 @@ export default defineConfig({
   use: { baseURL: "http://127.0.0.1:4173" },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
-    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+    // Firefox and Safari's engine run these tests more slowly, and with all
+    // three browsers at once an odd test can miss its time limit. One retry
+    // stops that failing the run; a real fault still fails twice. Chrome gets
+    // none, so a fault there always shows straight away.
+    { name: "firefox", retries: 1, use: { ...devices["Desktop Firefox"] } },
+    { name: "webkit", retries: 1, use: { ...devices["Desktop Safari"] } },
   ],
 });

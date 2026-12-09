@@ -71,6 +71,13 @@ function titlePageXml(page: TitlePage): string {
   return paragraphs.map((p) => `      <Paragraph Alignment="${p.align}" Type="Action">${texts(p.runs)}</Paragraph>`).join("\n");
 }
 
+/**
+ * Marks a file this app wrote. On import, its element types are then trusted
+ * as they are, instead of being guessed again as for files from other apps.
+ * A fixed word, not the product name, so a rename keeps old exports working.
+ */
+export const FDX_MARK = "Written by spiral-bound";
+
 export function writeFdx(screenplay: Screenplay, options: FdxOptions): string {
   const numbers = options.sceneNumbers === "off" ? new Map<string, string>() : numberScenes(screenplay.elements);
   const paragraphs = screenplay.elements.map((element) => {
@@ -82,6 +89,7 @@ export function writeFdx(screenplay: Screenplay, options: FdxOptions): string {
   const hasTitlePage = Boolean(screenplay.titlePage.title || screenplay.titlePage.authors.length);
   return [
     '<?xml version="1.0" encoding="UTF-8" standalone="no" ?>',
+    `<!-- ${FDX_MARK} -->`,
     '<FinalDraft DocumentType="Script" Template="No" Version="4">',
     "  <Content>",
     ...paragraphs,
