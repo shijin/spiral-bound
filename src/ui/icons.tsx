@@ -163,3 +163,10 @@ export const LabIcon = () => (
     <path d="M7.5 15h9" />
   </Icon>
 );
+/** A compass: the story's theme, timeline and clock. */
+export const StoryIcon = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m15.5 8.5-2 5-5 2 2-5z" />
+  </Icon>
+);

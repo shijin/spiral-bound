@@ -1,14 +1,15 @@
 import type { ComponentType } from "react";
 import { PRODUCT_NAME } from "../config/product";
 import { toggleTheme } from "./theme";
-import { CharactersIcon, DraftsIcon, GlossaryIcon, LabIcon, NotesIcon, ScriptIcon, StoriesIcon, StructureIcon, ThemeIcon, TitleIcon } from "./icons";
+import { CharactersIcon, DraftsIcon, GlossaryIcon, LabIcon, NotesIcon, ScriptIcon, StoriesIcon, StoryIcon, StructureIcon, ThemeIcon, TitleIcon } from "./icons";
 
-export type View = "stories" | "script" | "structure" | "lab" | "characters" | "notes" | "title" | "drafts";
+export type View = "stories" | "script" | "structure" | "story" | "lab" | "characters" | "notes" | "title" | "drafts";
 
 const ITEMS: { view: View; label: string; name: string; Icon: ComponentType }[] = [
   { view: "stories", label: "Stories", name: "My Stories", Icon: StoriesIcon },
   { view: "script", label: "Script", name: "Script", Icon: ScriptIcon },
   { view: "structure", label: "Structure", name: "Structure", Icon: StructureIcon },
+  { view: "story", label: "Story", name: "Story", Icon: StoryIcon },
   { view: "lab", label: "Lab", name: "Scene Lab overview", Icon: LabIcon },
   { view: "characters", label: "Cast", name: "Characters", Icon: CharactersIcon },
   { view: "notes", label: "Notes", name: "Notebook", Icon: NotesIcon },

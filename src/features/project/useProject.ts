@@ -31,6 +31,7 @@ import { duplicateProject, makeImportedProject, makeNewProject, retitleProject, 
 import { lockProject } from "../../platform/locks/projectLock";
 import { readCharacters, writeCharacters, type Character } from "../characters/characters";
 import { readRelationships, writeRelationships, type Relationship } from "../characters/relationships";
+import { changeTheme as nextTheme, readTheme, writeTheme, type Theme, type ThemeChange } from "../story/theme";
 import { changeSceneMeta, readSceneMeta, writeSceneMeta, type CardColor, type SceneMeta } from "../../editor/scenes/sceneMeta";
 import type { SceneNumberMode } from "../../core/model/project";
 import { readSequences, writeSequences, type Sequence } from "../../editor/scenes/sequences";
@@ -151,6 +152,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
   const [revisions, setRevisions] = useState<Revision[]>([]);
   const [characters, setCharactersState] = useState<Character[]>([]);
   const [relationships, setRelationshipsState] = useState<Relationship[]>([]);
+  const [theme, setThemeState] = useState<Theme | null>(null);
   const [sequences, setSequencesState] = useState<Sequence[]>([]);
   const [pegNotes, setPegNotesState] = useState<PegNote[]>([]);
   const [structureChoice, setStructureChoiceState] = useState<StructureChoice | null>(null);
@@ -245,6 +247,7 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setRevisions(listRevisions(contents));
     setCharactersState(readCharacters(contents.otherEntries).characters);
     setRelationshipsState(readRelationships(contents.otherEntries));
+    setThemeState(readTheme(contents.otherEntries));
     setSceneMetaState(readSceneMeta(contents.otherEntries));
     setSequencesState(readSequences(contents.otherEntries));
     setPegNotesState(readPegNotes(contents.otherEntries));
@@ -482,6 +485,19 @@ export function useProject({ makeNew, reopenLast }: Options) {
       if (readOnlyRef.current || !start) return;
       base.current = { ...start, otherEntries: writeRelationships(start.otherEntries, next) };
       setRelationshipsState(next);
+      markChanged();
+    },
+    [markChanged],
+  );
+
+  /** The story's theme, in the writer's words. */
+  const changeTheme = useCallback(
+    (change: ThemeChange) => {
+      const start = base.current;
+      if (readOnlyRef.current || !start) return;
+      const next = nextTheme(readTheme(start.otherEntries), change, new Date().toISOString());
+      base.current = { ...start, otherEntries: writeTheme(start.otherEntries, next) };
+      setThemeState(next);
       markChanged();
     },
     [markChanged],
@@ -802,6 +818,8 @@ export function useProject({ makeNew, reopenLast }: Options) {
     setCharacters,
     relationships,
     setRelationships,
+    theme,
+    changeTheme,
     sceneMeta,
     setSceneMeta,
     setSceneNumbers,

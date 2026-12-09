@@ -5,6 +5,7 @@ import type { CurrentLineInfo } from "../../editor/ScriptEditor";
 import { Field } from "./LabFields";
 import { LINE_FLAGS } from "./lineFlags";
 import { MomentumBody, type MomentumProps } from "./MomentumBody";
+import { THEME_MARK, THEME_MARKS } from "../story/theme";
 import { LAB_SECTIONS, sceneProgress, sectionLetter, sectionProgress, type LabSection, type SceneLabEntry } from "./sceneLab";
 
 type Props = {
@@ -110,6 +111,7 @@ export function SceneLabPanel({
           <p className="px-1 text-caption text-text-tertiary">
             Questions to think with, for this scene. Answer any, in any order, or none.
           </p>
+          <StoryStrip answers={entry?.answers ?? {}} readOnly={readOnly} onChange={(key, value) => onChange(scene.id, key, value)} />
           {LAB_SECTIONS.map((section, index) => (
             <Section
               key={section.id}
@@ -296,6 +298,27 @@ function LineFlagsCard({
         })}
       </div>
       <p className="mt-1.5 text-micro text-text-tertiary">A flag is only a note. It never changes the script.</p>
+    </section>
+  );
+}
+
+/**
+ * Where the scene sits in the whole story. Kept with the scene's answers,
+ * but not a lettered section, so it is not counted in the progress.
+ */
+function StoryStrip(props: {
+  answers: Readonly<Record<string, string>>;
+  readOnly: boolean;
+  onChange: (key: string, value: string) => void;
+}) {
+  return (
+    <section aria-label="This scene in the story" className="rounded-xl border border-border-subtle bg-bg-elevated px-3 py-2.5">
+      <Field
+        field={{ key: THEME_MARK, kind: "choice", label: "Theme in this scene", options: THEME_MARKS }}
+        answers={props.answers}
+        readOnly={props.readOnly}
+        onChange={props.onChange}
+      />
     </section>
   );
 }

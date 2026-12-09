@@ -1,0 +1,39 @@
+import { expect, test } from "@playwright/test";
+
+test("the story's theme is kept, and scenes marked in the Scene Lab are gathered", async ({ page }) => {
+  await page.goto("/");
+  const cards = page.locator("[data-testid=scene-card] > button:first-of-type");
+  await expect(cards).toHaveCount(2);
+
+  // Mark the second scene as challenging the theme, in the Scene Lab.
+  await cards.nth(1).click();
+  await page.getByRole("button", { name: "Scene Lab", exact: true }).click();
+  const lab = page.getByRole("complementary", { name: "Scene Lab" });
+  const strip = lab.getByRole("region", { name: "This scene in the story" });
+  await strip.getByRole("button", { name: "Challenges it" }).click();
+  await expect(strip.getByRole("button", { name: "Challenges it" })).toHaveAttribute("aria-pressed", "true");
+  // Not a lettered section, so the Lab's own progress does not count it.
+  await expect(lab.getByTestId("lab-progress")).toHaveText("0 of 6 started");
+
+  // The Story page holds the theme in the writer's words.
+  await page.getByRole("button", { name: "Story", exact: true }).click();
+  const theme = page.getByRole("region", { name: "Theme" });
+  await theme.getByLabel("Central theme").fill("What we owe the people we leave behind.");
+  await theme.getByLabel("Thematic question").fill("Can you return what you took?");
+  await theme.getByLabel("MEERA's view of the theme").fill("You pay it back, whatever it costs.");
+  await expect(theme.getByTestId("theme-marks")).toHaveText("Marked in Scene Lab: 0 explore it · 1 challenge it · 1 not marked");
+
+  // Kept after the app is opened again.
+  await expect(page.getByText(/Saved on this computer/)).toBeVisible({ timeout: 10_000 });
+  await page.reload();
+  await page.getByRole("button", { name: "Story", exact: true }).click();
+  await expect(theme.getByLabel("Central theme")).toHaveValue("What we owe the people we leave behind.");
+  await expect(theme.getByLabel("MEERA's view of the theme")).toHaveValue("You pay it back, whatever it costs.");
+
+  // A marked scene opens in the script, with the Scene Lab beside it.
+  await theme.getByRole("list", { name: "Scenes that challenge it" }).getByRole("button").click();
+  await expect(page.getByRole("complementary", { name: "Scene Lab" })).toBeVisible();
+  await expect(
+    page.getByRole("complementary", { name: "Scene Lab" }).getByRole("button", { name: "Challenges it" }),
+  ).toHaveAttribute("aria-pressed", "true");
+});

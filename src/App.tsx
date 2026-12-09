@@ -17,6 +17,7 @@ import { CastView } from "./features/characters/CastView";
 import { CharactersPanel } from "./features/characters/CharactersPanel";
 import { RelationshipsPanel } from "./features/characters/RelationshipsPanel";
 import { peopleOf } from "./features/characters/relationships";
+import { StoryPanel } from "./features/story/StoryPanel";
 import { castFromScript } from "./features/characters/characters";
 import { GlossaryPanel, type TermRequest } from "./features/glossary/GlossaryPanel";
 import { findTerm } from "./features/glossary/glossary";
@@ -123,8 +124,8 @@ export default function App() {
         })()
       : null;
 
-  // Read from the script only while the Cast view is showing.
-  const castNow = view === "characters" ? castFromScript(project.snapshot()?.screenplay.elements ?? []) : [];
+  // Read from the script only while the Cast or Story view is showing.
+  const castNow = view === "characters" || view === "story" ? castFromScript(project.snapshot()?.screenplay.elements ?? []) : [];
   const hasTerm = (term: string) => (glossary.glossary ? findTerm(glossary.glossary.terms, term) !== null : false);
   const labProgress = new Map([...project.sceneLab].map(([id, entry]) => [id, sceneProgress(entry).started] as const));
   const labScene = outline?.cards.find((c) => c.id === outline.currentSceneId) ?? null;
@@ -274,6 +275,22 @@ export default function App() {
                 onGoToScene={goToScene}
                 onOpenGlossary={showTerm}
                 hasTerm={(term) => (glossary.glossary ? findTerm(glossary.glossary.terms, term) !== null : false)}
+              />
+            ) : null}
+            {view === "story" ? (
+              <StoryPanel
+                theme={project.theme}
+                people={peopleOf(castNow, project.characters)}
+                cards={outline?.cards ?? null}
+                answersOf={(id) => project.sceneLab.get(id)?.answers}
+                readOnly={project.readOnly}
+                onThemeChange={project.changeTheme}
+                onOpenScene={(sceneId) => {
+                  openLab();
+                  goToScene(sceneId);
+                }}
+                onOpenGlossary={showTerm}
+                hasTerm={hasTerm}
               />
             ) : null}
             {view === "lab" ? (
