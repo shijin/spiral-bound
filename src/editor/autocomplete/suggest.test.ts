@@ -63,21 +63,46 @@ describe("suggestions", () => {
     expect(s?.replaceFrom).toBe(13);
   });
 
-  it("offers nothing in dialogue, or in action written in ordinary case", () => {
-    expect(suggestionsFor({ type: "action", text: "Me" }, names)).toBeNull();
+  it("offers nothing in dialogue, or for one letter of action", () => {
+    expect(suggestionsFor({ type: "action", text: "M" }, names)).toBeNull();
     expect(suggestionsFor({ type: "dialogue", text: "ME" }, names)).toBeNull();
   });
 });
 
 describe("names typed on an action line", () => {
-  it("are offered while the line is all capitals", () => {
+  it("are offered after two letters, in capitals or not", () => {
     expect(suggestionsFor({ type: "action", text: "ME" }, names)?.items).toEqual(["MEERA", "MEENAKSHI"]);
-    expect(suggestionsFor({ type: "action", text: "Me" }, names)).toBeNull();
-    expect(suggestionsFor({ type: "action", text: "MEERA WALKS" }, names)).toBeNull();
+    expect(suggestionsFor({ type: "action", text: "me" }, names)?.items).toEqual(["MEERA", "MEENAKSHI"]);
+    // Once the line is clearly action, the list goes.
+    expect(suggestionsFor({ type: "action", text: "Meera walks" }, names)).toBeNull();
+    expect(suggestionsFor({ type: "action", text: "Rain" }, names)).toBeNull();
   });
 
-  it("work for names in Indian scripts, which have no capitals", () => {
+  it("work for names in Indian scripts", () => {
     expect(mayBeCue("മീ")).toBe(true);
     expect(suggestionsFor({ type: "action", text: "മീ" }, names)?.items).toEqual(["മീര"]);
+  });
+});
+
+describe("cue extensions", () => {
+  it('are offered after "(", in the usual order, with (CONT\'D) last for a new speaker', () => {
+    const s = suggestionsFor({ type: "character", text: "ARJUN (" }, names, "MEERA");
+    expect(s?.items).toEqual(["(O.S.)", "(V.O.)", "(O.C.)", "(SUBTITLE)", "(PHONE)", "(CONT'D)"]);
+    expect([s?.replaceFrom, s?.replaceTo]).toEqual([6, 7]);
+  });
+
+  it("put (CONT'D) first when the same character speaks again", () => {
+    expect(suggestionsFor({ type: "character", text: "ARJUN (" }, names, "ARJUN")?.items[0]).toBe("(CONT'D)");
+  });
+
+  it("narrow as letters are typed, and stop once the bracket closes", () => {
+    expect(suggestionsFor({ type: "character", text: "ARJUN (v" }, names)?.items).toEqual(["(V.O.)"]);
+    expect(suggestionsFor({ type: "character", text: "ARJUN (V.O.)" }, names)).toBeNull();
+  });
+
+  it("are offered after a known name and a space", () => {
+    const s = suggestionsFor({ type: "character", text: "ARJUN " }, names, "ARJUN");
+    expect(s?.items[0]).toBe("(CONT'D)");
+    expect([s?.replaceFrom, s?.replaceTo]).toEqual([6, 6]);
   });
 });

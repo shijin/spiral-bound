@@ -1,7 +1,7 @@
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, type Command, type EditorState } from "@tiptap/pm/state";
 import { ELEMENT_TYPES, type ElementType } from "../../core/model/screenplay";
-import { collectNames, suggestionsFor, type Line } from "./suggest";
+import { collectNames, cueName, suggestionsFor, type Line } from "./suggest";
 
 export type AutocompleteState = {
   items: string[];
@@ -39,7 +39,17 @@ function compute(state: EditorState, dismissedFor: string | null): AutocompleteS
       lines.push({ type: child.type.name, text: child.textContent });
     }
   });
-  const found = suggestionsFor({ type: node.type.name, text: node.textContent }, collectNames(lines));
+  // The last cue before this line in the same scene, for (CONT'D).
+  let lastSpeaker: string | null = null;
+  for (let i = current - 1; i >= 0; i--) {
+    const child = doc.child(i);
+    if (child.type.name === "sceneHeading") break;
+    if (child.type.name === "character") {
+      lastSpeaker = cueName(child.textContent);
+      break;
+    }
+  }
+  const found = suggestionsFor({ type: node.type.name, text: node.textContent }, collectNames(lines), lastSpeaker);
   if (!found) return null;
   const start = $pos.start();
   return {

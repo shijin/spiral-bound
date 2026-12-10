@@ -31,11 +31,17 @@ test("a name typed on an action line is offered too, and picking it makes a char
   await lines.last().click();
   await page.keyboard.press("End");
   await page.keyboard.press("Enter"); // a new action line
-  await page.keyboard.type("AR");
+  await page.keyboard.type("ar");
   await expect(page.getByRole("option", { name: "ARJUN" })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(lines.last()).toHaveText("ARJUN");
   await expect(lines.last()).toHaveAttribute("data-type", "character");
+  // A space or "(" brings up the extensions.
+  await page.keyboard.type(" (");
+  await expect(page.getByRole("option", { name: "(V.O.)" })).toBeVisible();
+  await page.keyboard.type("v");
+  await page.keyboard.press("Enter");
+  await expect(lines.last()).toHaveText("ARJUN (V.O.)");
 
   // Dialogue, then Shift+Enter carries on the same speech, and "(" makes a pause.
   await page.keyboard.press("Enter");

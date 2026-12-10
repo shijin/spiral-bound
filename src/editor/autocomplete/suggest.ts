@@ -87,29 +87,57 @@ function matching(list: readonly string[], typed: string): string[] {
   return list.filter((item) => item.startsWith(t) && item !== t).slice(0, MAX_ITEMS);
 }
 
+/** Letters typed on an action line before names are offered, so ordinary action is left alone. */
+export const ACTION_MIN_LETTERS = 2;
+
+/** The usual cue extensions, as WriterSolo offers them. (CONT'D) moves first when the same character speaks again. */
+export const EXTENSIONS = ["(CONT'D)", "(O.S.)", "(V.O.)", "(O.C.)", "(SUBTITLE)", "(PHONE)"];
+
 /**
- * True when an action line looks like the start of a character cue: no
- * small letters yet. "M" or "MEE" may be a name; "Meera walks" is action.
- * Scripts without capitals, like Malayalam, always pass, and the list then
- * closes as soon as the text stops matching a name.
+ * True when an action line may be the start of a character cue: at least two
+ * letters, nothing in brackets yet. Capitals do not matter; whether a known
+ * name starts that way decides it.
  */
 export function mayBeCue(text: string): boolean {
   const typed = text.trimStart();
-  return typed.length > 0 && typed === typed.toLocaleUpperCase() && !typed.includes("(");
+  return [...typed].length >= ACTION_MIN_LETTERS && !typed.includes("(");
 }
 
-/** Suggestions for the line being typed, with the cursor at its end. */
-export function suggestionsFor(line: Line, names: Names): Suggestions | null {
+/** Extensions that fit what is typed so far. */
+function extensionsFor(partial: string, name: string, lastSpeaker: string | null): string[] {
+  const p = upper(partial);
+  const order = name === lastSpeaker ? EXTENSIONS : [...EXTENSIONS.slice(1), EXTENSIONS[0]!];
+  return order.filter((e) => e.startsWith(p) && e !== p);
+}
+
+/**
+ * Suggestions for the line being typed, with the cursor at its end.
+ * lastSpeaker is the previous cue in the same scene, so (CONT'D) comes first
+ * when a character speaks again.
+ */
+export function suggestionsFor(line: Line, names: Names, lastSpeaker: string | null = null): Suggestions | null {
   // A name typed straight onto an action line, the way many writers start a cue.
   if (line.type === "action") {
     if (!mayBeCue(line.text)) return null;
-    return suggestionsFor({ type: "character", text: line.text }, names);
+    return suggestionsFor({ type: "character", text: line.text }, names, lastSpeaker);
   }
   if (line.type === "character") {
     const typed = line.text.trimStart();
-    if (typed.length === 0 || typed.includes("(")) return null;
+    if (typed.length === 0) return null;
+    const lead = line.text.length - typed.length;
+    // "MEERA (" or "MEERA (V": offer the extensions that fit.
+    const open = typed.lastIndexOf("(");
+    if (open !== -1) {
+      if (typed.includes(")", open)) return null;
+      const items = extensionsFor(typed.slice(open), cueName(typed.slice(0, open)), lastSpeaker);
+      return items.length ? { items, replaceFrom: lead + open, replaceTo: line.text.length } : null;
+    }
+    // "MEERA " after a known name: offer the extensions too.
+    if (typed.endsWith(" ") && names.characters.includes(cueName(typed))) {
+      return { items: extensionsFor("", cueName(typed), lastSpeaker), replaceFrom: line.text.length, replaceTo: line.text.length };
+    }
     const items = matching(names.characters, typed);
-    return items.length ? { items, replaceFrom: line.text.length - typed.length, replaceTo: line.text.length } : null;
+    return items.length ? { items, replaceFrom: lead, replaceTo: line.text.length } : null;
   }
   if (line.type === "sceneHeading") {
     const h = parseHeading(line.text);
