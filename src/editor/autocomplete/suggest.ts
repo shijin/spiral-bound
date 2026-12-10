@@ -65,19 +65,44 @@ function bump(counts: Map<string, number>, key: string) {
   if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
 }
 
-export function collectNames(lines: readonly Line[]): Names {
+/** A typed name with nothing else on the line, in capitals: "ARJUN", "DR. RAO (V.O.)". */
+const CAPS_NAME = /^[A-Z][A-Z0-9 .'-]{0,29}(\s*\([^)]*\))?$/;
+
+/**
+ * The speaker named on line i, or null. A Character line always names one.
+ * An action line does too when the next line is dialogue or a parenthetical,
+ * or when it is a short line in capitals, so names typed before the line was
+ * made a Character line are still known.
+ */
+export function speakerAt(lines: readonly Line[], i: number): string | null {
+  const line = lines[i];
+  if (!line) return null;
+  if (line.type === "character") return cueName(line.text) || null;
+  if (line.type !== "action") return null;
+  const text = line.text.trim();
+  if (!text || text.length > 40) return null;
+  const next = lines[i + 1];
+  if (next && (next.type === "dialogue" || next.type === "parenthetical")) return cueName(text) || null;
+  if (CAPS_NAME.test(text) && cueName(text).split(/\s+/).length <= 3) return cueName(text) || null;
+  return null;
+}
+
+/** Names from the script. The line at index skip (the one being typed) is left out. */
+export function collectNames(lines: readonly Line[], skip = -1): Names {
   const characters = new Map<string, number>();
   const locations = new Map<string, number>();
   const times = new Map<string, number>();
-  for (const line of lines) {
-    if (line.type === "character") bump(characters, cueName(line.text));
+  lines.forEach((line, i) => {
+    if (i === skip) return;
+    const speaker = speakerAt(lines, i);
+    if (speaker) bump(characters, speaker);
     if (line.type === "sceneHeading") {
       const h = parseHeading(line.text);
-      if (!h) continue;
+      if (!h) return;
       bump(locations, upper(h.location.trim()));
       if (h.time) bump(times, upper(h.time.trim()));
     }
-  }
+  });
   for (const t of DEFAULT_TIMES) if (!times.has(t)) times.set(t, 0);
   return { characters: ranked(characters), locations: ranked(locations), times: ranked(times) };
 }

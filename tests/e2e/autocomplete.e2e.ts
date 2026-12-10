@@ -55,3 +55,20 @@ test("a name typed on an action line is offered too, and picking it makes a char
   await expect(lines.last()).toHaveAttribute("data-type", "dialogue");
   await expect(lines.last()).toHaveText("Listen to me.");
 });
+
+test("a name typed earlier on an action line is offered too", async ({ page }) => {
+  await page.goto("/");
+  const lines = page.locator(".sp-page > p");
+  await lines.last().click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("KAVYA");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("She waits by the door.");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("ka");
+  await expect(page.getByRole("option", { name: "KAVYA" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(lines.last()).toHaveText("KAVYA");
+  await expect(lines.last()).toHaveAttribute("data-type", "character");
+});

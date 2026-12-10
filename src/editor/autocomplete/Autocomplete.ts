@@ -1,7 +1,7 @@
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, type Command, type EditorState } from "@tiptap/pm/state";
 import { ELEMENT_TYPES, type ElementType } from "../../core/model/screenplay";
-import { collectNames, cueName, suggestionsFor, type Line } from "./suggest";
+import { collectNames, speakerAt, suggestionsFor, type Line } from "./suggest";
 
 export type AutocompleteState = {
   items: string[];
@@ -34,22 +34,17 @@ function compute(state: EditorState, dismissedFor: string | null): AutocompleteS
   // Names come from every other line, so the half-typed one is not offered.
   const current = $pos.index(0);
   const lines: Line[] = [];
-  doc.forEach((child, _offset, i) => {
-    if (i !== current && isElementType(child.type.name)) {
-      lines.push({ type: child.type.name, text: child.textContent });
-    }
+  doc.forEach((child) => {
+    lines.push({ type: isElementType(child.type.name) ? child.type.name : "shot", text: child.textContent });
   });
-  // The last cue before this line in the same scene, for (CONT'D).
+  // The last speaker before this line in the same scene, for (CONT'D).
   let lastSpeaker: string | null = null;
   for (let i = current - 1; i >= 0; i--) {
-    const child = doc.child(i);
-    if (child.type.name === "sceneHeading") break;
-    if (child.type.name === "character") {
-      lastSpeaker = cueName(child.textContent);
-      break;
-    }
+    if (lines[i]!.type === "sceneHeading") break;
+    lastSpeaker = speakerAt(lines, i);
+    if (lastSpeaker) break;
   }
-  const found = suggestionsFor({ type: node.type.name, text: node.textContent }, collectNames(lines), lastSpeaker);
+  const found = suggestionsFor({ type: node.type.name, text: node.textContent }, collectNames(lines, current), lastSpeaker);
   if (!found) return null;
   const start = $pos.start();
   return {

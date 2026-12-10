@@ -21,6 +21,30 @@ describe("collecting names", () => {
     expect(names.characters).toContain("മീര");
   });
 
+  it("also knows names typed on action lines", () => {
+    const typed: Line[] = [
+      { type: "action", text: "Kavya" },
+      { type: "dialogue", text: "Who is there?" },
+      { type: "action", text: "RAVI (O.S.)" },
+      { type: "action", text: "It's me." },
+      { type: "action", text: "Rain falls on the roof." },
+      { type: "action", text: "CUT TO:" },
+      { type: "action", text: "കാവ്യ" },
+      { type: "parenthetical", text: "(quietly)" },
+    ];
+    const found = collectNames(typed).characters;
+    expect(found).toEqual(expect.arrayContaining(["KAVYA", "RAVI", "കാവ്യ"]));
+    expect(found).not.toContain("IT'S ME.");
+    expect(found).not.toContain("RAIN FALLS ON THE ROOF.");
+    expect(found).not.toContain("CUT TO:");
+    expect(suggestionsFor({ type: "action", text: "ka" }, collectNames(typed))?.items).toEqual(["KAVYA"]);
+  });
+
+  it("leaves out the line being typed", () => {
+    const typed: Line[] = [{ type: "character", text: "MEERA" }, { type: "action", text: "ME" }];
+    expect(collectNames(typed, 1).characters).toEqual(["MEERA"]);
+  });
+
   it("reads locations and times from scene headings", () => {
     expect(names.locations).toEqual(expect.arrayContaining(["FORT KOCHI JETTY", "FERRY", "FERRY DECK"]));
     expect(names.times).toEqual(expect.arrayContaining(["NIGHT", "CONTINUOUS", "DAY", "LATER"]));
