@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { acceptSuggestion, autocompleteKey, isOpen } from "./Autocomplete";
 
@@ -18,7 +19,9 @@ export function AutocompleteMenu({ editor }: { editor: Editor | null }) {
 
   if (!editor || !view) return null;
 
-  return (
+  // Drawn straight into the body: the page sits inside a moved (transformed)
+  // box, which would place a "fixed" list far off screen in a long script.
+  return createPortal(
     <ul
       role="listbox"
       aria-label="Suggestions"
@@ -43,6 +46,7 @@ export function AutocompleteMenu({ editor }: { editor: Editor | null }) {
           {item}
         </li>
       ))}
-    </ul>
+    </ul>,
+    document.body,
   );
 }

@@ -57,6 +57,12 @@ describe("collecting names", () => {
 });
 
 describe("suggestions", () => {
+  it("offers NAME (CONT'D) first when the same character spoke last", () => {
+    expect(suggestionsFor({ type: "character", text: "me" }, names, "MEERA")?.items).toEqual(["MEERA (CONT'D)", "MEENAKSHI"]);
+    expect(suggestionsFor({ type: "action", text: "Meera" }, names, "MEERA")?.items).toEqual(["MEERA (CONT'D)"]);
+    expect(suggestionsFor({ type: "character", text: "me" }, names, "ARJUN")?.items).toEqual(["MEERA", "MEENAKSHI"]);
+  });
+
   it('typing "ME" in a cue offers MEERA first', () => {
     const s = suggestionsFor({ type: "character", text: "ME" }, names);
     expect(s?.items).toEqual(["MEERA", "MEENAKSHI"]);

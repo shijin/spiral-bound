@@ -162,6 +162,12 @@ export function suggestionsFor(line: Line, names: Names, lastSpeaker: string | n
       return { items: extensionsFor("", cueName(typed), lastSpeaker), replaceFrom: line.text.length, replaceTo: line.text.length };
     }
     const items = matching(names.characters, typed);
+    // The same character speaking again in the scene: "SHEKHAR (CONT'D)" comes first.
+    if (lastSpeaker && lastSpeaker.startsWith(upper(typed))) {
+      const again = `${lastSpeaker} ${EXTENSIONS[0]!}`;
+      const rest = items.filter((item) => item !== lastSpeaker);
+      items.splice(0, items.length, again, ...rest.slice(0, MAX_ITEMS - 1));
+    }
     return items.length ? { items, replaceFrom: lead, replaceTo: line.text.length } : null;
   }
   if (line.type === "sceneHeading") {

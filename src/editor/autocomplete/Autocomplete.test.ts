@@ -20,11 +20,11 @@ function typingCue(text: string): EditorState {
 }
 
 describe("autocomplete in the editor", () => {
-  it("opens with MEERA while typing ME, and picking it fills the line", () => {
+  it("opens with MEERA (CONT'D) while typing ME after Meera spoke, and picking it fills the line", () => {
     let s = typingCue("ME");
-    expect(autocompleteKey.getState(s)?.items).toEqual(["MEERA"]);
+    expect(autocompleteKey.getState(s)?.items).toEqual(["MEERA (CONT'D)"]);
     acceptSuggestion()(s, (tr) => (s = s.apply(tr)));
-    expect(s.doc.lastChild?.textContent).toBe("MEERA");
+    expect(s.doc.lastChild?.textContent).toBe("MEERA (CONT'D)");
     expect(s.doc.lastChild?.attrs.id).toBe("c");
   });
 
@@ -33,6 +33,6 @@ describe("autocomplete in the editor", () => {
     s = s.apply(s.tr.setMeta(autocompleteKey, { dismiss: true }));
     expect(autocompleteKey.getState(s)?.items).toEqual([]);
     s = s.apply(s.tr.insertText("E"));
-    expect(autocompleteKey.getState(s)?.items).toEqual(["MEERA"]);
+    expect(autocompleteKey.getState(s)?.items).toEqual(["MEERA (CONT'D)"]);
   });
 });

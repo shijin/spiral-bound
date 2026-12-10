@@ -67,8 +67,33 @@ test("a name typed earlier on an action line is offered too", async ({ page }) =
   await page.keyboard.type("She waits by the door.");
   await page.keyboard.press("Enter");
   await page.keyboard.type("ka");
-  await expect(page.getByRole("option", { name: "KAVYA" })).toBeVisible();
+  // Kavya spoke last, so the same name comes with (CONT'D).
+  await expect(page.getByRole("option", { name: "KAVYA (CONT'D)" })).toBeVisible();
   await page.keyboard.press("Enter");
-  await expect(lines.last()).toHaveText("KAVYA");
+  await expect(lines.last()).toHaveText("KAVYA (CONT'D)");
   await expect(lines.last()).toHaveAttribute("data-type", "character");
+});
+
+// In a long script the list must show beside the cursor, not off screen,
+// and the same speaker again gets (CONT'D) offered first.
+test("deep in a long script the list shows by the cursor and offers CONT'D", async ({ page }) => {
+  await page.goto("/?long");
+  const cue = page.locator('.sp-page > p[data-type="character"]').nth(40);
+  const speech = page.locator('.sp-page > p[data-type="character"] + p[data-type="dialogue"]').nth(40);
+  await cue.scrollIntoViewIfNeeded();
+  const name = (await cue.textContent())!.trim();
+  await speech.click();
+  await speech.evaluate((el) => {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    r.collapse(false);
+    getSelection()!.removeAllRanges();
+    getSelection()!.addRange(r);
+  });
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(name.slice(0, 2).toLowerCase());
+  const option = page.getByRole("option", { name: `${name} (CONT'D)` });
+  await expect(option).toBeInViewport();
+  await page.keyboard.press("Enter");
+  await expect(page.locator('.sp-page > p[data-type="character"]', { hasText: `${name} (CONT'D)` }).first()).toBeVisible();
 });
