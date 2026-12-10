@@ -16,6 +16,7 @@ import { ScreenplayKeys } from "./keys/ScreenplayKeys";
 import { ElementToolbar } from "./ElementToolbar";
 import { UniqueIds } from "./ids/UniqueIds";
 import { splitLineBreaks } from "./paste/splitLineBreaks";
+import { SmartPaste } from "./paste/SmartPaste";
 import { SmartInput } from "./smart/SmartInput";
 import { Autocomplete } from "./autocomplete/Autocomplete";
 import { AutocompleteMenu } from "./autocomplete/AutocompleteMenu";
@@ -126,7 +127,7 @@ export function ScriptEditor({
   }, [onDocChange]);
 
   const editor = useEditor({
-    extensions: [...screenplaySchemaExtensions, ScreenplayKeys, SmartInput, Autocomplete, UniqueIds, PageBreaks, CurrentLine, SceneNumbers, LineFlagTags, CommentMarks, UndoRedo],
+    extensions: [...screenplaySchemaExtensions, ScreenplayKeys, SmartInput, SmartPaste, Autocomplete, UniqueIds, PageBreaks, CurrentLine, SceneNumbers, LineFlagTags, CommentMarks, UndoRedo],
     content,
     autofocus: autoFocus ? "start" : false,
     onUpdate: ({ editor: e }) => {
