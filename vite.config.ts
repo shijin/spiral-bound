@@ -21,15 +21,11 @@ export default defineConfig({
         name: PRODUCT_NAME,
         short_name: PRODUCT_NAME,
         description: "A screenwriting app that works offline and keeps your script on your own computer.",
-        // No "id" on purpose: the browser then uses start_url as the app's
-        // identity, as it has since the first install. Adding or changing an id
-        // would make browsers treat it as a different app and install it twice.
         start_url: ".",
         scope: ".",
         display: "standalone",
-        // The dark look is the default, so the window and splash screen match it.
-        background_color: "#111113",
-        theme_color: "#111113",
+        background_color: "#fbfaf7",
+        theme_color: "#2f4a7a",
         icons: [
           { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" },
@@ -40,7 +36,7 @@ export default defineConfig({
         // Fonts are stored with the app so the script renders offline. Only
         // woff2: every supported browser reads it, and the older woff copies
         // would double the download for nothing.
-        globPatterns: ["**/*.{js,css,html,woff2,png,svg}"],
+        globPatterns: ["**/*.{js,css,html,woff2,png,svg,ttf}"],
       },
     }),
   ],

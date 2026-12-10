@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectNames, cueName, parseHeading, suggestionsFor, type Line } from "./suggest";
+import { collectNames, cueName, mayBeCue, parseHeading, suggestionsFor, type Line } from "./suggest";
 
 const script: Line[] = [
   { type: "sceneHeading", text: "EXT. FORT KOCHI JETTY - NIGHT" },
@@ -63,8 +63,21 @@ describe("suggestions", () => {
     expect(s?.replaceFrom).toBe(13);
   });
 
-  it("offers nothing in action or dialogue", () => {
-    expect(suggestionsFor({ type: "action", text: "ME" }, names)).toBeNull();
+  it("offers nothing in dialogue, or in action written in ordinary case", () => {
+    expect(suggestionsFor({ type: "action", text: "Me" }, names)).toBeNull();
     expect(suggestionsFor({ type: "dialogue", text: "ME" }, names)).toBeNull();
+  });
+});
+
+describe("names typed on an action line", () => {
+  it("are offered while the line is all capitals", () => {
+    expect(suggestionsFor({ type: "action", text: "ME" }, names)?.items).toEqual(["MEERA", "MEENAKSHI"]);
+    expect(suggestionsFor({ type: "action", text: "Me" }, names)).toBeNull();
+    expect(suggestionsFor({ type: "action", text: "MEERA WALKS" }, names)).toBeNull();
+  });
+
+  it("work for names in Indian scripts, which have no capitals", () => {
+    expect(mayBeCue("മീ")).toBe(true);
+    expect(suggestionsFor({ type: "action", text: "മീ" }, names)?.items).toEqual(["മീര"]);
   });
 });

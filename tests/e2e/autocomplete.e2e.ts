@@ -24,3 +24,28 @@ test("character names autocomplete from the script", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(lines.last()).toHaveAttribute("data-type", "dialogue");
 });
+
+test("a name typed on an action line is offered too, and picking it makes a character cue", async ({ page }) => {
+  await page.goto("/");
+  const lines = page.locator(".sp-page > p");
+  await lines.last().click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter"); // a new action line
+  await page.keyboard.type("AR");
+  await expect(page.getByRole("option", { name: "ARJUN" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(lines.last()).toHaveText("ARJUN");
+  await expect(lines.last()).toHaveAttribute("data-type", "character");
+
+  // Dialogue, then Shift+Enter carries on the same speech, and "(" makes a pause.
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Wait.");
+  await page.keyboard.press("Shift+Enter");
+  await expect(lines.last()).toHaveAttribute("data-type", "dialogue");
+  await page.keyboard.type("(beat)");
+  await expect(lines.last()).toHaveAttribute("data-type", "parenthetical");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Listen to me.");
+  await expect(lines.last()).toHaveAttribute("data-type", "dialogue");
+  await expect(lines.last()).toHaveText("Listen to me.");
+});

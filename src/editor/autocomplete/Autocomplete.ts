@@ -27,7 +27,7 @@ function compute(state: EditorState, dismissedFor: string | null): AutocompleteS
   const $pos = selection.$from;
   const node = $pos.parent;
   if ($pos.depth !== 1 || !isElementType(node.type.name)) return null;
-  if (node.type.name !== "character" && node.type.name !== "sceneHeading") return null;
+  if (node.type.name !== "character" && node.type.name !== "sceneHeading" && node.type.name !== "action") return null;
   if ($pos.parentOffset !== node.content.size) return null;
   if (dismissedFor === node.textContent) return { items: [], index: 0, from: 0, to: 0, dismissedFor };
 
@@ -62,7 +62,14 @@ export function acceptSuggestion(choice?: number): Command {
     if (!isOpen(s)) return false;
     const item = s.items[choice ?? s.index];
     if (item === undefined) return false;
-    dispatch?.(state.tr.insertText(item, s.from, s.to).scrollIntoView());
+    const tr = state.tr.insertText(item, s.from, s.to);
+    // A name picked on an action line makes it a character cue, so Enter then goes to dialogue.
+    const { $from } = state.selection;
+    const character = state.schema.nodes.character;
+    if ($from.parent.type.name === "action" && character) {
+      tr.setNodeMarkup($from.before(), character, { id: $from.parent.attrs.id });
+    }
+    dispatch?.(tr.scrollIntoView());
     return true;
   };
 }

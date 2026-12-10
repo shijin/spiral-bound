@@ -22,6 +22,7 @@ export type KeyHelp = { keys: string; does: string };
 
 export const KEY_HELP: readonly KeyHelp[] = [
   { keys: "Enter", does: "Start the next element (character to dialogue, dialogue to action)" },
+  { keys: "Shift+Enter", does: "In dialogue, carry on the same speech on a new line" },
   { keys: "Enter on an empty line", does: "Turn it into action" },
   { keys: "Tab", does: "Action to character, dialogue to parenthetical" },
   { keys: "Shift+Tab", does: "Go back (dialogue to character, action to scene heading)" },

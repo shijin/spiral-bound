@@ -3,7 +3,7 @@ import { getSchema } from "@tiptap/core";
 import { EditorState, TextSelection, type Command } from "@tiptap/pm/state";
 import type { ElementType } from "../../core/model/screenplay";
 import { screenplaySchemaExtensions } from "../schema/nodes";
-import { addOrSetElement, enterElement, setElementType } from "./commands";
+import { addOrSetElement, continueSpeech, enterElement, setElementType } from "./commands";
 import { NEXT_ON_TAB } from "./flow";
 
 const schema = getSchema(screenplaySchemaExtensions);
@@ -105,5 +105,30 @@ describe("toolbar add", () => {
     const s = run(stateOf([["action", "a1", "Rain."], ["action", "a2", "Wind."]], 0, 2), addOrSetElement("character"));
     expect(lines(s).map((x) => x.type)).toEqual(["action", "character", "action"]);
     expect(s.selection.$from.parent.type.name).toBe("character");
+  });
+});
+
+describe("Shift+Enter", () => {
+  it("at the end of dialogue carries on the speech in a new dialogue line", () => {
+    const next = run(stateOf([["character", "c", "MEERA"], ["dialogue", "d", "Wait."]], 1, 5), continueSpeech);
+    expect(lines(next).map((l) => l.type)).toEqual(["character", "dialogue", "dialogue"]);
+    expect(lines(next)[1]).toMatchObject({ id: "d", text: "Wait." });
+    expect(next.selection.$from.parent.type.name).toBe("dialogue");
+  });
+
+  it("in the middle of dialogue splits the speech there", () => {
+    const next = run(stateOf([["dialogue", "d", "Wait. Listen."]], 0, 5), continueSpeech);
+    expect(lines(next).map((l) => [l.type, l.text])).toEqual([["dialogue", "Wait."], ["dialogue", " Listen."]]);
+    expect(lines(next)[0]?.id).toBe("d");
+  });
+
+  it("after a parenthetical goes on to dialogue", () => {
+    const next = run(stateOf([["parenthetical", "p", "(beat)"]], 0, 6), continueSpeech);
+    expect(lines(next).map((l) => l.type)).toEqual(["parenthetical", "dialogue"]);
+  });
+
+  it("in action does what Enter does", () => {
+    const next = run(stateOf([["action", "a", "Rain."]], 0, 5), continueSpeech);
+    expect(lines(next).map((l) => l.type)).toEqual(["action", "action"]);
   });
 });

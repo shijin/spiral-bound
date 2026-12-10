@@ -96,3 +96,32 @@ export function addOrSetElement(target: ElementType): Command {
     return true;
   };
 }
+
+/**
+ * Shift+Enter: carry on speaking. In dialogue (or a parenthetical, or the
+ * cue) the next line is more dialogue from the same character, instead of
+ * the action that Enter starts. Dialogue lines in a row print as one speech
+ * with no blank line between. Mid-line it splits the speech in two there.
+ * Anywhere else it does what Enter does.
+ */
+export const continueSpeech: Command = (state, dispatch) => {
+  const { $from, empty } = state.selection;
+  const node = $from.parent;
+  const typeName = node.type.name;
+  if (!empty || !["dialogue", "parenthetical", "character"].includes(typeName)) return enterElement(state, dispatch);
+  const dialogue = state.schema.nodes.dialogue;
+  if (!dialogue) return false;
+  const atEnd = $from.parentOffset === node.content.size;
+  if (typeName === "dialogue" && !atEnd && $from.parentOffset > 0) {
+    // The second half is new text, so it gets the new id.
+    dispatch?.(state.tr.split($from.pos, 1, [{ type: dialogue, attrs: { id: newId() } }]).scrollIntoView());
+    return true;
+  }
+  if (dispatch) {
+    const after = $from.after();
+    const tr = state.tr.insert(after, dialogue.create({ id: newId() }));
+    tr.setSelection(TextSelection.create(tr.doc, after + 1));
+    dispatch(tr.scrollIntoView());
+  }
+  return true;
+};

@@ -1,6 +1,6 @@
 import { Extension, type Editor } from "@tiptap/core";
 import { ELEMENT_TYPES } from "../../core/model/screenplay";
-import { enterElement, setElementType } from "./commands";
+import { continueSpeech, enterElement, setElementType } from "./commands";
 import { NEXT_ON_SHIFT_TAB, NEXT_ON_TAB } from "./flow";
 import { ELEMENT_SHORTCUTS } from "./keymap";
 
@@ -14,6 +14,7 @@ export const ScreenplayKeys = Extension.create({
   addKeyboardShortcuts() {
     const bindings: Record<string, (props: { editor: Editor }) => boolean> = {
       Enter: ({ editor }) => enterElement(editor.state, editor.view.dispatch),
+      "Shift-Enter": ({ editor }) => continueSpeech(editor.state, editor.view.dispatch),
       Tab: ({ editor }) =>
         setElementType((t) => NEXT_ON_TAB[t])(editor.state, editor.view.dispatch),
       "Shift-Tab": ({ editor }) =>

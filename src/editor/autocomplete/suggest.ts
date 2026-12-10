@@ -87,8 +87,24 @@ function matching(list: readonly string[], typed: string): string[] {
   return list.filter((item) => item.startsWith(t) && item !== t).slice(0, MAX_ITEMS);
 }
 
+/**
+ * True when an action line looks like the start of a character cue: no
+ * small letters yet. "M" or "MEE" may be a name; "Meera walks" is action.
+ * Scripts without capitals, like Malayalam, always pass, and the list then
+ * closes as soon as the text stops matching a name.
+ */
+export function mayBeCue(text: string): boolean {
+  const typed = text.trimStart();
+  return typed.length > 0 && typed === typed.toLocaleUpperCase() && !typed.includes("(");
+}
+
 /** Suggestions for the line being typed, with the cursor at its end. */
 export function suggestionsFor(line: Line, names: Names): Suggestions | null {
+  // A name typed straight onto an action line, the way many writers start a cue.
+  if (line.type === "action") {
+    if (!mayBeCue(line.text)) return null;
+    return suggestionsFor({ type: "character", text: line.text }, names);
+  }
   if (line.type === "character") {
     const typed = line.text.trimStart();
     if (typed.length === 0 || typed.includes("(")) return null;
